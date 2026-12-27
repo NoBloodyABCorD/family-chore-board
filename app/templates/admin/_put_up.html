@@ -1,0 +1,24 @@
+{# The saved jobs as buttons, and those that are on the board now. here: "list" on the page of saved jobs. #}
+{% from "_icons.html" import icon, stars %}
+{% from "_face.html" import face %}
+{% macro put_up(jobs, up_now, kids, here="") %}
+{% set back = "?from=list" if here else "" %}
+<form method="post" action="/admin/tasks/saved/put-up{{ back }}" class="panel">
+  <fieldset><legend>Who</legend><div class="chips">
+    {% for k in kids %}
+    <label class="chip {{ k.color }}"><input type="checkbox" name="children" value="{{ k.id }}"><span>{{ face(k) }}{{ k.name }}</span></label>
+    {% endfor %}
+  </div></fieldset>
+  <p class="hint">Choose nobody to make it a quest for whoever takes it first.</p>
+  <div class="actions put">
+    {% for j in jobs %}<button name="job" value="{{ j.id }}">{{ icon(j.icon or '⭐') }} {{ j.title }} <b>{{ stars(j.points) }}</b></button>{% endfor %}
+  </div>
+</form>
+{% for t in up_now %}
+<section class="panel item">
+  <div class="what">{{ icon(t.icon or '⭐') }} <b>{{ t.title }}</b>
+    <small>On the board {% if t.kind == "quest" %}as a quest · {{ t.name ~ " took it" if t.name else "nobody took it yet" }}{% else %}for {{ t.name }}{% endif %}{% if t.until %} · until {{ t.until }}{% endif %}</small></div>
+  <div class="actions"><form method="post" action="/admin/tasks/saved/take-off?task={{ t.id }}{{ '&amp;from=list'|safe if here }}"><button>Take off</button></form></div>
+</section>
+{% endfor %}
+{% endmacro %}

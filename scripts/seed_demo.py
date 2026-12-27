@@ -51,6 +51,7 @@ QUESTS = [  # the last number is the child who did it during the week
     (dict(title="Sort the socks", icon="sock", points=8, category="helper"), None),
     (dict(title="Read a story aloud", icon="📚", points=10, category="reader", takers="every"), None),
 ]
+SAVED = [("🍽️", "Clear the table", 5, 60, "helper"), ("🐻", "Clean up the toys", 5, 30, None), ("broom", "Tidy your room", 8, None, None)]
 DAILY = [  # offered every day; who took it on the days before, and today if its time has passed
     (dict(title="The dogs' breakfast", icon="🐶", points=4, category="animals", from_time="06:00", due_time="10:00"), "07:30", (2, 3, 1, 3, 2, 3, 1)),
     (dict(title="The dogs' dinner", icon="🦴", points=4, category="animals", from_time="16:00", due_time="19:30"), "17:00", (None, 1, 3, 2, 3, 1, 3)),
@@ -106,6 +107,7 @@ ends = {today + timedelta(days=24)}
                 for column, value in zip(("order", "id", "icon", "title", "points"), (str(number), "", *choice)):
                     fields.add(f"option_{column}", value)
             forms.TaskForm.read(fields).create(db, start)
+        db.executemany("INSERT INTO saved_jobs (icon, title, points, minutes, category) VALUES (?, ?, ?, ?, ?)", SAVED)
         db.executemany("INSERT INTO perks (icon, title, level) VALUES (?, ?, ?)", PERKS)
         for number, (quest, child) in enumerate(QUESTS):
             when = start + timedelta(days=number % HISTORY_DAYS + 1)

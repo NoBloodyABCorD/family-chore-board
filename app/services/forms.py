@@ -322,6 +322,37 @@ class QuestForm(Form):
                            [(quest_id, d) for d in self.values["days"] if self.values["repeats"]])
 
 
+class SavedJobForm(Form):
+    """A job that waits in the list until a parent puts it on the board."""
+
+    MINUTES = (15, 30, 45, 60, 90, 120, 180)
+
+    @classmethod
+    def blank(cls):
+        return cls({"title": "", "icon": "", "points": 5, "minutes": None, "category": None, "active": 1})
+
+    @classmethod
+    def load(cls, job):
+        return cls(dict(job, icon=job["icon"] or ""))
+
+    @classmethod
+    def read(cls, data, new):
+        minutes = data.get("minutes", "")
+        form = cls({})
+        form.values = {"title": form.text(data, "title", "The name", 60), "icon": data.get("icon", "").strip()[:16],
+                       "points": form.stars(data.get("points"), "Stars"),
+                       "minutes": int(minutes) if minutes in map(str, cls.MINUTES) else None,
+                       "category": data.get("category", "")[:40] or None, "active": int("active" in data or new)}
+        return form
+
+    def save(self, db, job_id: int | None) -> None:
+        row = self.values | {"icon": self.values["icon"] or None}
+        if job_id is None:
+            db.execute(f"INSERT INTO saved_jobs ({', '.join(row)}) VALUES ({', '.join(':' + c for c in row)})", row)
+        else:
+            db.execute(f"UPDATE saved_jobs SET {', '.join(f'{c} = :{c}' for c in row)} WHERE id = :id", row | {"id": job_id})
+
+
 class PerkForm(Form):
     """What the parents give for a level. The number of a row is the level."""
 

@@ -1,4 +1,4 @@
--- Chore board database, version 6. db.py upgrades older files.
+-- Chore board database, version 7. db.py upgrades older files.
 --
 -- Conventions
 --   *_at     UTC timestamp, 'YYYY-MM-DDTHH:MM:SSZ'
@@ -10,7 +10,7 @@
 
 PRAGMA journal_mode = WAL;       -- stored in the file
 PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;
 
 CREATE TABLE children (
   id     INTEGER PRIMARY KEY,                   -- never reused: a child taken off the board keeps their row
@@ -79,6 +79,16 @@ CREATE TABLE routine_steps (
 
 -- Chores, one-off jobs, quests -----------------------------------------------
 
+CREATE TABLE saved_jobs (                           -- jobs a parent puts on the board when they are needed
+  id       INTEGER PRIMARY KEY,
+  title    TEXT NOT NULL,
+  icon     TEXT,
+  points   INTEGER NOT NULL CHECK (points >= 0),
+  minutes  INTEGER CHECK (minutes > 0),             -- how long it stays on the board; NULL = until the end of the day
+  category TEXT,                                    -- the badge it counts for when it is a quest
+  active   INTEGER NOT NULL DEFAULT 1
+);
+
 CREATE TABLE tasks (
   id                INTEGER PRIMARY KEY,
   child_id          INTEGER REFERENCES children(id),  -- always NULL for a quest
@@ -100,6 +110,7 @@ CREATE TABLE tasks (
   sort              INTEGER NOT NULL DEFAULT 0,
   day_types         TEXT,                             -- chores only
   from_time         TEXT,                             -- HH:MM, quests offered anew each day: shown from then on
+  saved_job_id      INTEGER REFERENCES saved_jobs(id),  -- the saved job this one came from
   CHECK ((kind = 'quest') = (child_id IS NULL)),
   CHECK (kind <> 'quest' OR miss_penalty = 0),        -- a quest never carries a penalty
   CHECK ((kind = 'oneoff') = (due_date IS NOT NULL))

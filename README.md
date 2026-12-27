@@ -148,6 +148,7 @@ docker compose exec chore-board flask --app app reset-pin
 | --- | --- |
 | Jobs waiting, manual stars, school and daycare days, days off, weather look | **Waiting**, the first parent page |
 | Jobs and routines | **Jobs** and **Routines** |
+| Jobs you put on the board when they are needed | **Jobs**, **As needed** |
 | Names, order, figures and favorite colors, and who is on the board | **Children** |
 | The shop and the family goals | **Rewards** |
 | Board name, time zone, first day of the week, award buttons, season, live weather | **Settings**, at the bottom of the first page |
@@ -181,6 +182,9 @@ Your family's details stay in the `data` folder, which git ignores.
 - **A missed job costs nothing** unless you set a number on that job. A parent can forgive a miss.
 - **Balances never go below zero.** If a child has 1 star and loses 3, they have 0 and owe nothing.
 - **Routine steps pay at the tap.** Finishing every step in time adds the bonus.
+- **Some jobs only come up now and then**, such as clearing the table or tidying up. Save them once, and put one on the
+  board from the first parent page with one tap: for the children you choose, or as a quest for whoever takes it first. If
+  nobody does it, it goes away and costs nothing.
 - **Every change is a line in a ledger** that is only ever added to. Balances are its sum.
 
 <details>

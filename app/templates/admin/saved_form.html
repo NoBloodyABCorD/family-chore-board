@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% from "_icons.html" import icon %}
+{% set v = form.values %}
+{% block title %}{{ v.title or "New saved job" }}{% endblock %}
+{% block main %}
+<h1>{{ job.title if job else "New saved job" }}</h1>
+{{ f.errors(form) }}
+<form method="post" class="panel">
+  {{ f.name_and_icon(v) }}
+  <div class="row">
+    <label>Stars<input type="number" name="points" min="0" max="1000" value="{{ v.points }}" required></label>
+    <label>Stays on the board<select name="minutes">
+      <option value="">Until the end of the day</option>
+      {% for m in form.MINUTES %}<option value="{{ m }}"{% if m == v.minutes %} selected{% endif %}>{{ m }} minutes</option>{% endfor %}
+    </select></label>
+  </div>
+  <fieldset><legend>As a quest, it counts for this badge</legend><div class="chips">
+    <label class="chip"><input type="radio" name="category" value=""{% if not v.category %} checked{% endif %}><span>None</span></label>
+    {% for b in badges %}
+    <label class="chip"><input type="radio" name="category" value="{{ b.category }}"{% if b.category == v.category %} checked{% endif %}><span>{{ icon(b.icon or '🏅') }} {{ b.name }}</span></label>
+    {% endfor %}
+  </div></fieldset>
+  {% if job %}<label class="check"><input type="checkbox" name="active"{% if v.active %} checked{% endif %}> In the list</label>
+  <p class="hint">Changes count from the next time you put it on the board.</p>{% endif %}
+  <div class="actions"><button class="go">Save</button><a class="button" href="/admin/tasks/saved">Cancel</a></div>
+</form>
+{% endblock %}

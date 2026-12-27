@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% from "admin/_put_up.html" import put_up %}
+{% from "_icons.html" import icon, stars %}
+{% block title %}As needed{% endblock %}
+{% block main %}
+<h1>Jobs as needed</h1>
+{{ f.job_tabs("as needed") }}
+<p>Save a job once, such as clearing the table, and put it on the board with one tap when it is needed. If nobody does it, it goes away and costs no stars.</p>
+<p><a class="button go" href="/admin/tasks/saved/new">Save a new job</a></p>
+{% if saved_jobs %}
+<h2>Put on the board now</h2>
+{{ put_up(saved_jobs, up_now, put_up_kids, "list") }}
+{% endif %}
+{% if jobs %}<h2>Change a saved job</h2>{% endif %}
+{% for j in jobs %}
+<a class="panel item{% if not j.active %} off{% endif %}" href="/admin/tasks/saved/{{ j.id }}">
+  <span class="what">{{ icon(j.icon or '⭐') }} <b>{{ j.title }}</b> {{ stars(j.points) }}
+    <small>{% if j.minutes %}{{ j.minutes }} minutes{% else %}until the end of the day{% endif %}{% if j.badge %} · badge: {{ j.badge }}{% endif %}{% if not j.active %} · switched off{% endif %}</small></span>
+</a>
+{% endfor %}
+{% endblock %}

@@ -2,6 +2,7 @@
 {% from "_icons.html" import icon, stars %}
 {% from "_face.html" import face %}
 {% import "admin/_form.html" as f %}
+{% from "admin/_put_up.html" import put_up %}
 {% macro button(action, text, class="") %}
 <form method="post" action="{{ action }}"><button class="{{ class }}">{{ text }}</button></form>
 {% endmacro %}
@@ -48,6 +49,16 @@
 </section>
 {% endfor %}
 {% if not taps and not requests and not perks %}<p class="empty">Nothing is waiting.</p>{% endif %}
+
+<h2 id="put-up">Put a job on the board</h2>
+{% if saved_jobs %}
+{{ put_up(saved_jobs, up_now, put_up_kids) }}
+{% else %}
+<div class="panel">
+  <p>For what comes up during the day, such as clearing the table: save the job once, then put it on the board with one tap.</p>
+  <p><a class="button" href="/admin/tasks/saved/new">Save a job</a></p>
+</div>
+{% endif %}
 
 <h2 id="adjust">Add or take away stars</h2>
 <form method="post" action="/admin/adjust" class="panel">

@@ -30,7 +30,7 @@
 {% endmacro %}
 
 {% macro job_tabs(here) %}
-<div class="tabs">{% for name, url in (("Jobs", "/admin/tasks"), ("Quests", "/admin/tasks/quests"), ("Heroes", "/admin/tasks/heroes")) %}<a href="{{ url }}"{% if name|lower == here %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}</div>
+<div class="tabs">{% for name, url in (("Jobs", "/admin/tasks"), ("As needed", "/admin/tasks/saved"), ("Quests", "/admin/tasks/quests"), ("Heroes", "/admin/tasks/heroes")) %}<a href="{{ url }}"{% if name|lower == here %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}</div>
 {% endmacro %}
 
 {% macro icon_list() %}

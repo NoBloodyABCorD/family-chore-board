@@ -49,6 +49,7 @@ button,.button{display:inline-block; min-height:44px; padding:9px 16px; font:inh
 .actions{display:flex; flex-wrap:wrap; margin:-4px}
 .actions > *{margin:4px}
 .foot{margin-top:28px}
+.put button{flex:1 1 230px; min-height:56px; text-align:left}
 
 label{display:block; margin-bottom:12px; font-weight:700; font-size:15px}
 input:not([type=checkbox]):not([type=radio]),select{display:block; width:100%; min-height:44px; margin-top:3px; padding:8px 10px; font:inherit; font-size:16px; font-weight:400; color:inherit; background:#fff; border:2px solid #aaa189; border-radius:10px}
@@ -104,7 +105,7 @@ input.tiny{max-width:110px}
 .flash.undo{display:flex; align-items:center; padding:6px 8px 6px 14px}
 .flash.undo span{flex:1; min-width:0; margin-right:10px; overflow-wrap:anywhere}
 .wrong{margin-top:5px; color:var(--stop); font-weight:700}
-#adjust{scroll-margin-top:64px}
+#adjust,#put-up{scroll-margin-top:64px}
 .flash.error{background:#fdeced; border-color:var(--stop)}
 .pin{max-width:360px; margin:12vh auto 0}
 .pin .go{width:100%; margin:6px 0 14px}

@@ -15,7 +15,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .. import backup as backups
 from .. import prepare_data
 from ..db import get_db, get_setting, set_setting, write
-from ..services import avatar, board_view, family, forms, hero, quests, rules, theme
+from ..services import avatar, board_view, family, forms, hero, quests, rules, saved, theme
 from ..services.rules import RuleError
 from . import current
 
@@ -171,7 +171,7 @@ def index():
     perks = [dict(p, child=k) for k in kids for p in hero.perks(db, k["id"], hero.level_at(hero.stars_earned(db, k["id"])))
              if p["state"] == "ready"]
     nothing_to_do = not db.execute("SELECT 1 FROM tasks UNION ALL SELECT 1 FROM routines").fetchone()
-    return render_template("admin/index.html", nothing_to_do=nothing_to_do, taps=taps, perks=perks, requests=requests, misses=misses, skip_days=skip_days,
+    return render_template("admin/index.html", nothing_to_do=nothing_to_do, **put_up_parts(db, now), taps=taps, perks=perks, requests=requests, misses=misses, skip_days=skip_days,
                            goals=goals, kids=kids, day_changes=day_changes, day_picks=day_picks(today), day_types=rules.DAY_TYPES,
                            day_icons=board_view.DAY_ICONS, presets=json.loads(get_setting(db, "award_presets", "[]")),
                            adjust=session.pop("adjust", {"errors": {}}), today=today.isoformat(),
@@ -558,7 +558,7 @@ def tasks():
     rows = db.execute(
         """SELECT t.*, k.name, k.color, k.avatar, (SELECT group_concat(weekday) FROM task_days d WHERE d.task_id = t.id) AS days
            FROM tasks t JOIN children k ON k.id = t.child_id AND k.active = 1
-           WHERE t.kind = 'chore' OR (t.kind = 'oneoff' AND t.due_date >= ?)
+           WHERE t.kind = 'chore' OR (t.kind = 'oneoff' AND t.due_date >= ? AND t.saved_job_id IS NULL)
            ORDER BY t.active DESC, k.sort, t.sort, t.id""",
         ((now.date() - timedelta(days=14)).isoformat(),)).fetchall()
     return render_template("admin/tasks.html", tasks=[dict(r, options=rules.task_options(db, r["id"]), schedule=schedule(r, now.date()), due=time_label(r["due_time"]),
@@ -609,6 +609,65 @@ def edit_task(task_id):
     return render_template("admin/task_form.html", form=form, task=task, kids=[])
 
 
+# Saved jobs, put on the board when they are needed ----------------------------------------
+
+def put_up_parts(db, now) -> dict:
+    """What admin/_put_up.html shows."""
+    return {"saved_jobs": saved.jobs(db), "put_up_kids": board_view.children(db),
+            "up_now": [dict(t, until=board_view.label(t["ends"]) if t["ends"].date() == now.date() else None)
+                       for t in saved.on_board(db, now)]}
+
+
+def back_from_put_up():
+    """To the page the button was on."""
+    return redirect(url_for("admin.saved_list") if request.args.get("from") == "list" else url_for("admin.index"))
+
+
+@bp.get("/tasks/saved")
+def saved_list():
+    db, now = current()
+    return render_template("admin/saved.html", **put_up_parts(db, now), jobs=db.execute(
+        "SELECT s.*, b.name AS badge FROM saved_jobs s LEFT JOIN badges b ON b.category = s.category "
+        "ORDER BY s.active DESC, s.id").fetchall())
+
+
+@bp.route("/tasks/saved/new", methods=["GET", "POST"], defaults={"job_id": None})
+@bp.route("/tasks/saved/<int:job_id>", methods=["GET", "POST"])
+def edit_saved(job_id):
+    db, _ = current()
+    job = job_id and (db.execute("SELECT * FROM saved_jobs WHERE id = ?", (job_id,)).fetchone() or abort(404))
+    form = forms.SavedJobForm.load(job) if job else forms.SavedJobForm.blank()
+    if request.method == "POST":
+        form = forms.SavedJobForm.read(request.form, job_id is None)
+        if not form.errors:
+            form.save(db, job_id)
+            flash(f"Saved: {form.values['title']}")
+            return redirect(url_for("admin.saved_list"))
+    return render_template("admin/saved_form.html", form=form, job=job, badges=db.execute("SELECT * FROM badges ORDER BY id").fetchall())
+
+
+@bp.post("/tasks/saved/put-up")
+def put_up():
+    db, now = current()
+    try:
+        text, added = saved.put_up(db, request.form.get("job", 0, int), request.form.getlist("children", type=int), now)
+        flash({"text": text, "undo": url_for("admin.take_off", task=added, **{"from": request.args.get("from")})}, "undo")
+    except RuleError as error:
+        flash(str(error), "error")
+    return back_from_put_up()
+
+
+@bp.post("/tasks/saved/take-off")
+def take_off():
+    db, now = current()
+    try:
+        saved.take_off(db, request.args.getlist("task", type=int), now)
+        flash("It is off the board.")
+    except RuleError as error:
+        flash(str(error), "error")
+    return back_from_put_up()
+
+
 # Quests and their badges -----------------------------------------------------------------
 
 @bp.get("/tasks/quests")
@@ -632,7 +691,7 @@ def quest_list():
                    LEFT JOIN completions c ON c.claim_id = q.id AND c.status <> 'rejected'
                    WHERE q.quest_id = t.id AND q.on_date IS {quests.DAY} AND q.released_at IS NULL) AS who
            FROM tasks t LEFT JOIN badges b ON b.category = t.category
-           WHERE t.kind = 'quest' ORDER BY t.active DESC, t.id DESC LIMIT 100""",
+           WHERE t.kind = 'quest' AND t.saved_job_id IS NULL ORDER BY t.active DESC, t.id DESC LIMIT 100""",
         quests.moment(now) | {"week_ago": (now.date() - timedelta(days=7)).isoformat()})]
     return render_template("admin/quests.html", quests=rows)
 

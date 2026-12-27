@@ -39,9 +39,9 @@ def add_first_badges(db) -> None:
 
 
 def on_board(db, now: datetime) -> list[dict]:
-    """Quests to take, and those that someone is doing, first what is over soonest today. takers: who has it, done or not."""
+    """Quests to take, and those that someone is doing. First what a parent just put up, then what is over soonest today. takers: who has it, done or not."""
     shown = []
-    for row in db.execute(f"SELECT t.*, {DAY} AS day FROM tasks t WHERE {RUNNING} ORDER BY t.due_time IS NULL, t.due_time, t.sort, t.id", moment(now)):
+    for row in db.execute(f"SELECT t.*, {DAY} AS day FROM tasks t WHERE {RUNNING} ORDER BY t.saved_job_id IS NULL, t.due_time IS NULL, t.due_time, t.sort, t.id", moment(now)):
         takers = _takers(db, row)
         doing = [t for t in takers if not t["done"]]
         is_open = len(takers) < row["max_takers"] and bool(_free(db, takers))
