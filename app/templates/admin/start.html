@@ -5,7 +5,7 @@
 {% block nav %}{% endblock %}
 {% block main %}
 <h1>Set up your board</h1>
-<p>You can change all of this later.</p>
+<p>You can change all of this later. Do you have a backup? <a href="/admin/backup">Restore it</a> instead.</p>
 {{ f.errors(form) }}
 <form method="post" class="panel">
   <label>Name on the board<input name="family_name" value="{{ v.family_name }}" maxlength="40" placeholder="Maple House" autocomplete="off" required></label>

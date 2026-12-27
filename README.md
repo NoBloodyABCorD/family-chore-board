@@ -106,9 +106,18 @@ Set `user:` in `docker-compose.yml` to the owner of that folder. On a Synology, 
 </details>
 
 <details>
-<summary><b>Back up, or reset a forgotten PIN</b></summary>
+<summary><b>Back up and restore</b></summary>
 
-To back up, stop the container and copy the `data` folder. For a forgotten PIN:
+**Backup and restore**, at the foot of the parents' first page, downloads one file with the children, jobs, stars and the
+whole history. It holds your family's data, so keep it private. The PIN is not in it.
+
+To restore, choose a backup file there, or on the first page of a new install. You see what is in it before anything is replaced, and a copy of the board as it
+was stays on the server. The PIN stays the same, and jobs from the days since the backup do not count as missed.
+
+</details>
+
+<details>
+<summary><b>Reset a forgotten PIN</b></summary>
 
 ```sh
 docker compose exec chore-board flask --app app reset-pin
@@ -146,6 +155,9 @@ Your family's details stay in the `data` folder, which git ignores.
   picks one, and can pick another until a parent decides.
 - **A tap waits for a parent.** If the parent says no before the due time, the job opens again. After it, the job
   counts as missed.
+- **A second tap takes a waiting job or quest back**, in case it was the wrong one. After the due time only a parent can decide.
+- **An approval can be undone**, right after it or later under History. The job or reward waits for a parent again. Stars
+  that are already spent are not taken back, but the family goal loses all of them.
 - **A job expires at its due time**, or at the end of the day without one.
 - **Finished and expired jobs fade from the board** after a minute. What is still to do or waiting for a parent stays.
   The line below each child's jobs counts the others, and a tap on it shows them.
@@ -265,6 +277,7 @@ newer browser features so that older tablets can show them.
 | `app/schema.sql` | tables, with the conventions at the top |
 | `app/services/scoring.py` | what a job is worth and when it closes |
 | `app/services/rules.py` | everything that changes stars |
+| `app/backup.py` | backup files, and putting them back |
 | `app/services/board_view.py` | turns the database into what the board shows |
 | `app/services/forms.py` | checks and saves the parent forms |
 | `app/services/family.py` | adds, hides and orders children, and saves the settings |

@@ -36,7 +36,7 @@ def create_app(config: dict | None = None) -> Flask:
     data_dir = Path(app.config["DATA_DIR"]).resolve()
     data_dir.mkdir(parents=True, exist_ok=True)
     app.config["DATABASE"] = str(data_dir / "chores.db")
-    _prepare_data(app, data_dir / "setup.toml")
+    prepare_data(app)
 
     build = _build_id(app)
     app.config["BUILD"] = build
@@ -54,7 +54,9 @@ def create_app(config: dict | None = None) -> Flask:
     return app
 
 
-def _prepare_data(app: Flask, setup_path: Path) -> None:
+def prepare_data(app: Flask) -> None:
+    """Bring the database and the settings taken from it up to date. Runs at the start and after a restore."""
+    setup_path = Path(app.config["DATABASE"]).with_name("setup.toml")
     db = database.connect(app.config["DATABASE"])
     try:
         database.prepare(db)
@@ -66,6 +68,7 @@ def _prepare_data(app: Flask, setup_path: Path) -> None:
         now = app.config["UTCNOW"]().astimezone(zone)
         if database.get_setting(db, "swept_until") is None:
             database.set_setting(db, "swept_until", now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        if database.get_setting(db, "secret_key") is None:  # new, or a backup copied here by hand
             database.set_setting(db, "secret_key", secrets.token_hex(32))
         quests.add_first_badges(db)
         hero.start(db, now.date())

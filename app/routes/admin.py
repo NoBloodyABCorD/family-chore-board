@@ -5,11 +5,15 @@ import hashlib
 import json
 import threading
 import time
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
-from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for)
+from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request, session, url_for)
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .. import backup as backups
+from .. import prepare_data
 from ..db import get_db, get_setting, set_setting, write
 from ..services import avatar, board_view, family, forms, hero, rules, theme
 from ..services.rules import RuleError
@@ -19,6 +23,8 @@ bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 SHORT_SESSION = timedelta(minutes=10)  # a shared screen: signed out soon after the last page
 LONG_SESSION = timedelta(days=30)      # "keep me signed in", for a parent's own phone
+# Open before the board is set up, so that a new server can start from a backup.
+RESTORE_PAGES = ("admin.backup", "admin.check_backup", "admin.confirm_restore", "admin.cancel_restore", "admin.restore_backup")
 MAX_TRIES, LOCK_SECONDS = 5, 300
 
 _tries: dict[str, tuple[int, float]] = {}  # address -> (wrong PINs, time of the last one)
@@ -46,7 +52,7 @@ def require_pin():
         return redirect(url_for("admin.login"))
     if not session.get("keep"):
         session["until"] = time.time() + SHORT_SESSION.total_seconds()
-    if request.endpoint not in ("admin.start", "admin.logout") and not family.is_set_up(get_db()):
+    if request.endpoint not in ("admin.start", "admin.logout", *RESTORE_PAGES) and not family.is_set_up(get_db()):
         return redirect(url_for("admin.start"))
     return None
 
@@ -400,6 +406,81 @@ def undo(ledger_id):
     except RuleError as error:
         flash(str(error), "error")
     return redirect(url_for("admin.ledger", child=request.form.get("child", type=int)))
+
+
+# Backup and restore -------------------------------------------------------------------
+
+def data_folder() -> Path:
+    return Path(current_app.config["DATABASE"]).parent
+
+
+@bp.get("/backup")
+def backup():
+    _, now = current()
+    copies = [{"name": path.name, "why": "Before a restore" if "restore" in path.name else "Before an update",
+               "when": when(rules.to_utc(datetime.fromtimestamp(path.stat().st_mtime, UTC)), now)}
+              for path in backups.copies(data_folder())]
+    return render_template("admin/backup.html", copies=copies)
+
+
+@bp.get("/backup/download")
+def download_backup():
+    db, now = current()
+    return Response(backups.download(db), mimetype="application/vnd.sqlite3", headers={
+        "Content-Disposition": f"attachment; filename=chore-board-{now:%Y-%m-%d}.db"})
+
+
+@bp.post("/backup/check")
+def check_backup():
+    """Look at an uploaded file, or at a copy on the server, before anything is replaced."""
+    request.max_content_length = backups.MAX_BYTES
+    try:
+        sent, name = request.files.get("file"), request.form.get("copy")
+        if name:
+            path = next((p for p in backups.copies(data_folder()) if p.name == name), None) or abort(404)
+            with path.open("rb") as source:
+                backups.check(source, data_folder())
+        elif sent:
+            backups.check(sent.stream, data_folder())
+        else:
+            raise backups.BackupError("Choose a backup file first.")
+    except RequestEntityTooLarge:
+        flash("That file is too big to be a backup.", "error")
+    except backups.BackupError as error:
+        flash(str(error), "error")
+    else:
+        return redirect(url_for("admin.confirm_restore"))
+    return redirect(url_for("admin.backup"))
+
+
+@bp.get("/backup/check")
+def confirm_restore():
+    db, now = current()
+    file, live = backups.checked(data_folder()), backups.summary(db)
+    if file is None:
+        return redirect(url_for("admin.backup"))
+    for board in (file, live):
+        board["when"] = board["last"] and when(board["last"], now)
+    return render_template("admin/restore.html", file=file, live=live)
+
+
+@bp.post("/backup/cancel")
+def cancel_restore():
+    backups.forget(data_folder())
+    return redirect(url_for("admin.backup"))
+
+
+@bp.post("/backup/restore")
+def restore_backup():
+    db, now = current()
+    try:
+        backups.restore(db, data_folder(), request.form.get("mark", ""), now)
+    except backups.BackupError as error:
+        flash(str(error), "error")
+    else:
+        prepare_data(current_app._get_current_object())
+        flash("The backup is on the board. The board as it was before is under Copies on the server.")
+    return redirect(url_for("admin.backup"))
 
 
 # Children ----------------------------------------------------------------------------

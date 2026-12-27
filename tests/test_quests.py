@@ -134,3 +134,25 @@ def test_badges_are_renamed_added_and_removed(house, client):
     house.restart()
     assert [tuple(r) for r in house.db.execute("SELECT name, threshold FROM badges")] == [("Big helper", 3), ("Cyclist", 4)]
     assert house.scalar("SELECT category FROM badges WHERE id = 1") == "helper"
+
+
+def test_a_waiting_quest_can_be_taken_back_and_its_approval_undone(house, client):
+    quests.take(house.db, add(house, expires_at=rules.to_utc(at(20))), 1, at(9))
+    tap = quests.finish(house.db, claim(house), at(17))
+    with pytest.raises(RuleError, match="double"):
+        rules.take_back_tap(house.db, tap, at(17, second=1))
+    house.now = at(17, 1)
+    assert f'hx-post="/tap/{tap}/back"' in client.get("/").text
+    assert f'href="/claim/{claim(house)}"' in client.post(f"/tap/{tap}/back", headers=HTMX).text
+    tap = quests.finish(house.db, claim(house), at(17, 2))
+    assert rules.approve(house.db, tap, at(17, 3))["title"] == "Read aloud"
+    assert rules.undo_approval(house.db, tap, at(17, 4)) == (8, 8)
+    assert (house.balance(1), house.goal(at(17, 4)), hero.stars_earned(house.db, 1)) == (0, 0, 0)
+    assert not hero.badges(house.db, 1)[-1]["count"]
+    rules.approve(house.db, tap + 1, at(17, 5))
+    assert house.balance(1) == 8
+    rules.undo_approval(house.db, tap + 1, at(17, 6))
+    with pytest.raises(RuleError, match="over"):  # the quest has ended: a parent decides
+        rules.take_back_tap(house.db, tap + 2, at(20, 5))
+    house.now = at(20, 5)
+    assert "/back" not in client.get("/").text

@@ -1,0 +1,30 @@
+{% extends "admin/base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Backup{% endblock %}
+{% block main %}
+<h1>Backup and restore</h1>
+<div class="panel">
+  <p>A backup is one file with everything on the board: the children, jobs, stars and the whole history.</p>
+  <p><a class="button go" href="/admin/backup/download">Download a backup</a></p>
+  <p class="hint">It holds your family's data, so keep it somewhere private. The PIN is not in it.</p>
+</div>
+
+<h2>Restore a backup</h2>
+<form method="post" action="/admin/backup/check" enctype="multipart/form-data" class="panel">
+  <label>Backup file<input type="file" name="file" accept=".db" required></label>
+  <button>Look at this file</button>
+  <p class="hint after">Nothing changes yet. You see what is in the file first.</p>
+</form>
+
+{% if copies %}
+<h2>Copies on the server</h2>
+<div class="panel">
+  <p>The app keeps a copy in the data folder before each restore, and before an update that changes the database.</p>
+  {% for c in copies %}
+  <div class="item"><div class="what"><b>{{ c.why }}</b><small>{{ c.when }}</small></div>
+    <div class="actions"><form method="post" action="/admin/backup/check"><button name="copy" value="{{ c.name }}">Look at it</button></form></div></div>
+  {% endfor %}
+</div>
+{% endif %}
+<p><a class="button" href="/admin">Back</a></p>
+{% endblock %}

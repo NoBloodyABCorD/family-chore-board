@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% from "_icons.html" import stars %}
+{% from "_face.html" import face %}
+{% block title %}Restore{% endblock %}
+{% macro board(title, b) %}
+<section class="panel">
+  <h2 class="who">{{ title }}</h2>
+  <p><b>{{ b.family }}</b><small>last change {{ b.when or "never" }} · {{ b.jobs }} jobs and routines · {{ b.lines }} lines of history</small></p>
+  {% for k in b.kids %}<p class="{{ k.color }}">{{ face(k) }}{{ k.name }} <b>{{ stars(k.balance) }}</b></p>
+  {% else %}<p>No children.</p>
+  {% endfor %}
+</section>
+{% endmacro %}
+{% block main %}
+<h1>Replace the board with this backup?</h1>
+<div class="two">{{ board("In the backup", file) }}{{ board("On the board now", live) }}</div>
+<p>Everything on the board now is replaced, also what was added after the backup was made. A copy of the board as it is now
+  stays on the server. Your PIN stays the same.</p>
+<div class="actions">
+  <form method="post" action="/admin/backup/restore"><button class="stop" name="mark" value="{{ file.mark }}">Replace the board</button></form>
+  <form method="post" action="/admin/backup/cancel"><button>Cancel</button></form>
+</div>
+{% endblock %}
