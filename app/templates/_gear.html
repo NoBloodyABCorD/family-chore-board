@@ -359,6 +359,46 @@
 {% endif %}
 {% endmacro %}
 
+{% macro fox(name, c) %}
+{% if name == 'back' %}
+<path fill="#d9722e" d="M72 158Q92 158 100 174Q106 186 114 182Q122 176 118 160Q116 142 136 130Q158 148 154 180Q148 214 112 214Q80 212 66 182Z"/><path fill="#ee8a3f" d="M74 164Q90 164 96 180Q104 194 118 188Q130 180 125 162Q124 148 137 138Q150 152 147 178Q142 206 112 207Q84 206 72 180Z"/>
+<path fill="#fffdf4" d="M118 162Q116 142 136 130Q152 143 154 166L147 160L142 170L135 161L129 171L124 161Z"/><path fill="none" stroke="#d9722e" stroke-width="2.200" stroke-linecap="round" d="M96 196Q110 202 122 197M104 188Q112 192 120 190"/>
+{% elif name == 'feet' %}
+{% for side in (1, -1) %}<g transform="matrix({{ side }} 0 0 1 {{ 70 - 70 * side }} 0)"><path fill="#ee8a3f" d="M50 190H69.500V214H46Q43 208 50 205Z"/><path fill="#5b3a2e" d="M40 219Q38 208 50 207H69.500V225H46Q41 225 40 219Z"/><path stroke="#ffd9c4" stroke-width="2.200" stroke-linecap="round" d="M47 217.500V223M54 217.500V223"/><path fill="#fffdf4" d="M46 185H69.500V194L64 199L58 193L52 199L46 194Z"/></g>{% endfor %}
+{% elif name == 'left' %}
+<circle fill="#8a5a3a" cx="33" cy="153" r="29"/><circle fill="#e0a75c" cx="33" cy="153" r="25.500"/><circle fill="{{ c.main }}" cx="33" cy="153" r="21.500"/>
+<g fill="#fffdf4"><path d="M33 151Q42 153 44 161Q43 168 33 165.500Q23 168 22 161Q24 153 33 151Z"/><ellipse cx="20" cy="150.500" rx="3.500" ry="4.700"/><ellipse cx="28" cy="143" rx="3.700" ry="5"/><ellipse cx="38" cy="143" rx="3.700" ry="5"/><ellipse cx="46" cy="150.500" rx="3.500" ry="4.700"/></g>
+{% elif name == 'right' %}
+<path stroke="#8a5a3a" stroke-width="5.500" stroke-linecap="round" d="M109 132L122 76"/><path fill="#d9722e" transform="translate(120 84) rotate(62) scale(.8)" d="M0 0Q-9 -9 0 -22Q9 -9 0 0Z"/><path fill="#e8a63a" transform="translate(118 94) rotate(-58) scale(.7)" d="M0 0Q-9 -9 0 -22Q9 -9 0 0Z"/>
+<path fill="#ffd34a" d="M133 30A25 25 0 1 0 149 65A20 20 0 1 1 133 30Z"/><path fill="none" stroke="#fff1b0" stroke-width="2.500" stroke-linecap="round" d="M113 43Q105 56 113 68"/><path fill="{{ c.main }}" d="M139 38l3 6.200 6.800.900-5 4.700 1.300 6.700-6.100-3.300-6.100 3.300 1.300-6.700-5-4.700 6.800-.900z"/>
+{% elif name == 'pet' %}
+<path fill="#ee8a3f" d="M-62 200Q-50 182 -32 186Q-12 192 -14 214L-20 226H-66Z"/><path fill="#d9722e" d="M-22 194Q-6 202 -10 216Q-14 228 -34 228H-48Q-54 222 -47 217Q-30 220 -26 208Z"/><path fill="#fffdf4" d="M-37 217Q-43 218 -47 217Q-54 222 -48 228H-36L-39 224L-34 221Z"/>
+<path fill="#5b3a2e" d="M-73 219H-61V227H-70Q-75 225 -73 219ZM-59 219H-49Q-47 226 -51 227H-59Z"/><path fill="{{ c.main }}" d="M-74 203Q-60 213 -45 203L-43 210Q-60 220 -76 210Z"/>
+<path fill="#ee8a3f" d="M-83 154L-68 167H-52L-37 154Q-32 172 -36 186Q-40 202 -60 208Q-80 202 -84 186Q-88 172 -83 154Z"/><path fill="#ffd9c4" d="M-80 161L-70 169L-79 177ZM-40 161L-50 169L-41 177Z"/><path fill="#5b3a2e" d="M-83 154L-76.500 159.500L-84.500 163ZM-37 154L-43.500 159.500L-35.500 163Z"/>
+<path fill="#fffdf4" d="M-85 187Q-70 183 -60 194Q-50 183 -35 187Q-40 202 -60 208Q-80 202 -85 187Z"/><g fill="#2b2a30"><circle cx="-71" cy="184" r="4.300"/><circle cx="-49" cy="184" r="4.300"/><path d="M-64 194H-56Q-57 199 -60 199T-64 194Z"/></g><g fill="#fff"><circle cx="-69.600" cy="182.400" r="1.500"/><circle cx="-47.600" cy="182.400" r="1.500"/></g><path fill="none" stroke="#5b3a2e" stroke-width="1.800" stroke-linecap="round" d="M-65 201Q-62 204 -60 200Q-58 204 -55 201"/>
+{% elif name == 'head' %}
+<path fill="none" stroke="{{ c.main }}" stroke-width="5.500" stroke-linecap="round" d="M37 73Q70 45 103 73"/>
+{% for side in (1, -1) %}<g transform="matrix({{ side }} 0 0 1 {{ 70 - 70 * side }} 0)"><path fill="#ee8a3f" d="M35 66Q28 36 36 11Q58 22 66 53Q49 53 35 66Z"/><path fill="#ffe6d2" d="M41 57Q36 39 40 25Q53 34 58 50Q49 51 41 57Z"/><path fill="#5b3a2e" d="M36 11Q32.500 21 32 32L39 27L43 31L51 24Q44 15 36 11Z"/></g>{% endfor %}
+{% elif name == 'home' %}
+<path stroke="#7a5238" stroke-width="5" stroke-linecap="round" d="M-102 122V88M-102 104L-92 94"/><path fill="#d9722e" d="M-122 90Q-124 72 -108 70Q-98 60 -88 72Q-76 78 -84 92Q-92 102 -104 97Q-118 102 -122 90Z"/><path fill="#f0b040" d="M-114 86Q-114 75 -104 76Q-96 70 -91 78Q-86 86 -94 89Q-108 95 -114 86Z"/>
+<path fill="#a8794e" d="M-132 206Q-130 116 -88 114T-42 206Z"/><path fill="#7fae52" d="M-126 164Q-120 112 -88 110T-49 164L-57 154L-64 163L-72 150L-81 159L-89 147L-98 159L-106 150L-114 164L-119 156Z"/>
+<path fill="#6d4a34" d="M-112 206V182A24 25 0 0 1 -64 182V206Z"/><path fill="#ffcf70" d="M-106 206V182A18 19 0 0 1 -70 182V206Z"/><path fill="{{ c.main }}" d="M-106 206V182A18 19 0 0 1 -88 163V206Z"/><circle fill="#ffd34a" cx="-93" cy="187" r="2.200"/>
+<circle fill="#ffe08a" stroke="#6d4a34" stroke-width="2.500" cx="-60" cy="172" r="5.500"/><path fill="{{ c.accent }}" d="M-76 112V92L-60 98L-73 104V112Z"/>
+{% elif name == 'palace' %}
+<path fill="#e3c8a4" d="M146 116H170V204H146ZM220 116H244V204H220Z"/><path fill="{{ c.main }}" d="M140 118L158 78L176 118ZM214 118L232 78L250 118Z"/><path stroke="#7a5238" stroke-width="2.500" d="M158 80V60M232 80V60"/><path fill="{{ c.accent }}" d="M158 60L173 65.500L158 71ZM232 60L247 65.500L232 71Z"/>
+<path fill="#f7e2c4" d="M165 116H225V206H165Z"/><path fill="#ee8a3f" d="M154 122Q152 70 162 36Q178 46 184 66H206Q212 46 228 36Q238 70 236 122Q220 126 195 148Q170 126 154 122Z"/><path fill="#ffe6d2" d="M162 68Q161 58 165 49Q173 55 176 68ZM228 68Q229 58 225 49Q217 55 214 68Z"/><path fill="#5b3a2e" d="M162 36Q159 44 158 53L171 44Q167 39 162 36ZM228 36Q231 44 232 53L219 44Q223 39 228 36Z"/>
+<path fill="#fffdf4" d="M154 112Q180 106 195 126Q210 106 236 112V122Q220 126 195 148Q170 126 154 122Z"/><g fill="#ffe08a" stroke="#5b3a2e" stroke-width="3"><circle cx="177" cy="94" r="7.500"/><circle cx="213" cy="94" r="7.500"/></g><path stroke="#5b3a2e" stroke-width="1.800" d="M177 87V101M170 94H184M213 87V101M206 94H220"/><circle fill="#5b3a2e" cx="195" cy="141" r="6"/>
+<path fill="#6d4a34" d="M182 206V174A13 14 0 0 1 208 174V206Z"/><g fill="#ffe08a"><path d="M153 142V134A5 6 0 0 1 163 134V142ZM227 142V134A5 6 0 0 1 237 134V142Z"/><circle cx="203" cy="186" r="2"/></g>
+{% elif name == 'wings' %}
+{% for side in (1, -1) %}<g transform="matrix({{ side }} 0 0 1 {{ 70 - 70 * side }} 0)">{% for turn, size, paper in ((-32, 1.2, '#c94f3a'), (-54, 1.6, '#f0b040'), (-75, 1.75, '#d9722e'), (-96, 1.5, '#e8c04f'), (-116, 1.1, '#c94f3a')) %}<g transform="translate(62 136) rotate({{ turn }}) scale({{ size }})"><path fill="{{ paper }}" d="M0 0Q-7 -8 -9 -17L-14 -20L-10 -28L-14 -36L-7 -42Q-5 -52 0 -58Q5 -52 7 -42L14 -36L10 -28L14 -20L9 -17Q7 -8 0 0Z"/><path fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.700" stroke-linecap="round" d="M0 -6V-48M0 -18L-7 -25M0 -18L7 -25M0 -31L-6 -37M0 -31L6 -37"/></g>{% endfor %}</g>{% endfor %}
+{% elif name == 'bigpet' %}
+<g transform="translate(47.500 41.200) scale(.82)"><path fill="#cfdcec" d="M222 218Q246 216 246 194Q246 176 232 164Q250 156 260 172Q268 194 258 212Q248 229 226 228Z"/><path fill="#fffdf9" d="M236 166Q250 156 260 172Q264 183 262 194L255 188L250 195L245 187Q243 174 236 166Z"/>
+<path fill="#f4f8fd" d="M180 184H218Q232 204 226 228H172Q166 204 180 184Z"/><path fill="#cfdcec" d="M172 220H192V229H172ZM206 220H226V229H206Z"/><path fill="{{ c.main }}" d="M174 186Q199 206 224 186L228 196Q199 216 170 196Z"/><path fill="{{ c.main }}" d="M207 200L220 197L223 217L210 219Z"/><path fill="{{ c.accent }}" d="M209 211L222 208.500L223 213L210 215.500Z"/>
+<path fill="#f4f8fd" d="M163 116L186 134H212L235 116Q242 146 233 166Q220 188 199 198Q178 188 165 166Q156 146 163 116Z"/><path fill="#f3b9c6" d="M168 125L181 135L170 146ZM230 125L217 135L228 146Z"/><path fill="#cfdcec" d="M162 164Q184 160 199 180Q214 160 236 164Q222 188 199 198Q176 188 162 164Z"/>
+<path fill="none" stroke="#33455e" stroke-width="3" stroke-linecap="round" d="M176 160Q182 152 188 160M210 160Q216 152 222 160"/><path fill="#33455e" d="M193 181H205Q203 189 199 189T193 181Z"/><path fill="#8fc6ee" d="M199 136l2.600 5.300 5.900.800-4.300 4.100 1.100 5.800-5.300-2.800-5.300 2.800 1.100-5.800-4.300-4.100 5.900-.800z"/><path fill="none" stroke="#33455e" stroke-width="2.200" stroke-linecap="round" d="M193 190Q196 194 199 190Q202 194 205 190"/></g>
+{% endif %}
+{% endmacro %}
+
 {# The land behind the hero. Places stand between its hills. #}
 {% macro sky(theme) %}
 {% if theme == 'neon' %}<path fill="#40348a" d="M-130 -22H270V250H-130Z"/><circle fill="#ffd9a0" cx="152" cy="14" r="20"/>
@@ -368,6 +408,7 @@
 {% elif theme == 'super' %}<path fill="#ffd166" d="M-130 -22H270V250H-130Z"/><path fill="#ffe29a" d="M70 120L-327 172L-327 68ZM70 120L-300 -33L-247 -124ZM70 120L-174 -197L-83 -250ZM70 120L18 -277L122 -277ZM70 120L223 -250L314 -197ZM70 120L387 -124L440 -33ZM70 120L467 68L467 172Z"/>
 {% elif theme == 'space' %}<path fill="#1f3768" d="M-130 -22H270V250H-130Z"/><g fill="#fff"><circle cx="-30" cy="16" r="1.8"/><circle cx="20" cy="0" r="1.5"/><circle cx="-56" cy="58" r="1.5"/><circle cx="112" cy="30" r="1.8"/><circle cx="224" cy="86" r="1.5"/><circle cx="2" cy="50" r="1.4"/><circle cx="134" cy="96" r="1.6"/><circle cx="-120" cy="96" r="1.6"/><circle cx="-12" cy="96" r="1.5"/><circle cx="120" cy="-8" r="1.4"/></g>
 {% elif theme == 'dino' %}<path fill="#ffd3ae" d="M-130 -22H270V250H-130Z"/><circle fill="#fff0c4" cx="150" cy="24" r="24"/>
+{% elif theme == 'fox' %}<path fill="#8fc3d0" d="M-130 -22H270V250H-130Z"/><circle fill="#fff3d0" cx="0" cy="14" r="21"/>
 {% elif theme == 'forest' %}<path fill="#a99ae0" d="M-130 -22H270V250H-130Z"/><circle fill="#fff3d0" cx="150" cy="14" r="22"/>
 {% else %}<path fill="#bfe3f5" d="M-130 -22H270V250H-130Z"/>{% endif %}
 {% endmacro %}
@@ -376,6 +417,7 @@
 {% elif theme == 'robot' %}<path fill="#aedbd3" d="M9.5 144.0L19.7 145.2L19.7 154.8L9.5 156.0L7.7 162.5L16.0 168.7L11.2 177.0L1.7 172.9L-3.1 177.7L1.0 187.2L-7.3 192.0L-13.5 183.7L-20.0 185.5L-21.2 195.7L-30.8 195.7L-32.0 185.5L-38.5 183.7L-44.7 192.0L-53.0 187.2L-48.9 177.7L-53.7 172.9L-63.2 177.0L-68.0 168.7L-59.7 162.5L-61.5 156.0L-71.7 154.8L-71.7 145.2L-61.5 144.0L-59.7 137.5L-68.0 131.3L-63.2 123.0L-53.7 127.1L-48.9 122.3L-53.0 112.8L-44.7 108.0L-38.5 116.3L-32.0 114.5L-30.8 104.3L-21.2 104.3L-20.0 114.5L-13.5 116.3L-7.3 108.0L1.0 112.8L-3.1 122.3L1.7 127.1L11.2 123.0L16.0 131.3L7.7 137.5ZM142.6 140.8L151.8 141.8L151.8 150.2L142.6 151.2L141.1 156.8L148.5 162.3L144.4 169.5L135.9 165.8L131.8 169.9L135.5 178.4L128.3 182.5L122.8 175.1L117.2 176.6L116.2 185.8L107.8 185.8L106.8 176.6L101.2 175.1L95.7 182.5L88.5 178.4L92.2 169.9L88.1 165.8L79.6 169.5L75.5 162.3L82.9 156.8L81.4 151.2L72.2 150.2L72.2 141.8L81.4 140.8L82.9 135.2L75.5 129.7L79.6 122.5L88.1 126.2L92.2 122.1L88.5 113.6L95.7 109.5L101.2 116.9L106.8 115.4L107.8 106.2L116.2 106.2L117.2 115.4L122.8 116.9L128.3 109.5L135.5 113.6L131.8 122.1L135.9 126.2L144.4 122.5L148.5 129.7L141.1 135.2Z"/><g fill="#cfeee4"><circle cx="-26" cy="150" r="15"/><circle cx="112" cy="146" r="13"/></g>
 {% elif theme == 'super' %}<path fill="#f9b26a" d="M-130 130H-116V96H-92V120H-70V78H-44V128H-24V100H4V140H20V88H44V126H98V84H122V136H140V104H166V80H190V124H214V94H240V130H270V250H-130Z"/>
 {% elif theme == 'space' %}<circle fill="#ef9a6a" cx="4" cy="98" r="27"/><path fill="#f7bd8d" d="M-22 90Q4 80 29 88L31 97Q4 88 -23 98ZM-18 112Q4 104 27 110L20 119Q4 114 -12 119Z"/><path fill="none" stroke="#ffe0a6" stroke-width="5" stroke-linecap="round" d="M-20 88Q-42 104 -34 112Q-16 120 14 104T44 82Q42 74 26 82"/>
+{% elif theme == 'fox' %}<path fill="#e6bf6a" d="M-130 128Q-122 104 -104 112Q-94 90 -74 104Q-54 92 -46 114Q-28 104 -18 122Q0 98 20 114Q38 96 54 116Q74 98 90 114Q108 94 126 112Q144 100 154 118Q172 96 190 112Q210 98 220 116Q240 100 252 116Q264 108 270 116V250H-130Z"/>
 {% elif theme == 'forest' %}<path fill="#8a86cc" d="M-146 176L-122 98L-98 176ZM-119 176L-95 81L-71 176ZM-92 176L-68 87L-44 176ZM-65 176L-41 93L-17 176ZM-38 176L-14 76L10 176ZM-11 176L13 82L37 176ZM16 176L40 88L64 176ZM43 176L67 94L91 176ZM70 176L94 77L118 176ZM97 176L121 83L145 176ZM124 176L148 89L172 176ZM151 176L175 95L199 176ZM178 176L202 78L226 176ZM205 176L229 84L253 176ZM232 176L256 90L280 176ZM-130 172H270V250H-130Z"/>
 {% else %}<path fill="#fff" d="M-108 34q2-14 16-13 6-14 21-8 10-9 20 3 15-2 15 12 0 6-6 6H-102q-6 0-6 0ZM186 18q1-11 13-10 5-11 17-6 9-7 17 3 12-1 12 9 0 5-5 5H191q-5 0-5-1Z"/>{% endif %}
 {% endmacro %}
@@ -386,6 +428,7 @@
 {% elif theme == 'super' %}<path fill="#ee8462" d="M-130 168H-104V146H-76V174H-50V152H-18V178H10V158H36V182H100V156H128V176H150V148H180V172H204V154H234V176H270V250H-130Z"/><g fill="#ffd9a0"><path d="M-68 184h6v7h-6zM-56 184h6v7h-6zM-40 162h6v7h-6zM-28 162h6v7h-6zM18 168h6v7h-6zM108 166h6v7h-6zM118 178h6v7h-6zM244 186h6v7h-6zM-122 180h6v7h-6z"/></g>
 {% elif theme == 'space' %}<path fill="#51659e" d="M-130 176L-104 158L-84 174L-52 148L-22 178L10 164L40 182H104L130 160L156 178L190 156L222 178L246 162L270 176V250H-130Z"/>
 {% elif theme == 'dino' %}<path fill="#e59a7a" d="M-130 170Q-100 146 -74 160Q-50 116 -34 116H-18Q-2 118 20 164Q60 150 100 166Q150 140 200 162T270 156V250H-130Z"/><path fill="#7fae62" d="M-130 188Q-116 170 -102 184Q-88 166 -72 184Q-54 168 -38 186Q-20 170 -4 186Q16 172 34 188H108Q124 170 140 186Q158 168 174 186Q192 170 208 186Q226 168 242 186Q256 172 270 184V250H-130Z"/>
+{% elif theme == 'fox' %}<path fill="#c9804a" d="M-130 158Q-116 138 -100 152Q-84 134 -68 154Q-50 140 -36 158Q-14 138 4 156Q22 142 38 160Q60 144 76 158Q96 140 112 158Q132 142 146 160Q166 140 184 156Q204 142 218 160Q238 142 254 158Q264 150 270 154V250H-130Z"/><path fill="#4f8a7c" d="M-130 184Q-70 158 -10 178T120 172Q200 156 270 180V250H-130Z"/>
 {% elif theme == 'forest' %}<path fill="#5f8fa0" d="M-137 194L-112 132L-87 194ZM-103 194L-78 115L-53 194ZM-69 194L-44 121L-19 194ZM-35 194L-10 127L15 194ZM-1 194L24 110L49 194ZM33 194L58 116L83 194ZM67 194L92 122L117 194ZM101 194L126 128L151 194ZM135 194L160 111L185 194ZM169 194L194 117L219 194ZM203 194L228 123L253 194ZM237 194L262 129L287 194ZM-130 188H270V250H-130Z"/>
 {% else %}<path fill="#9fcf9a" d="M-130 170Q-70 118 -10 158T120 150Q200 112 270 160V250H-130Z"/>{% endif %}
 {% endmacro %}
@@ -396,12 +439,13 @@
 {% elif theme == 'super' %}<path fill="#5f6db8" d="M-130 200H270V250H-130Z"/><path fill="#8693d6" d="M-130 196H270V206H-130Z"/><path stroke="#4b58a0" stroke-width="2" d="M-130 220H270M-130 235H270M-100 206V220M-40 206V220M20 206V220M120 206V220M180 206V220M240 206V220M-70 220V235M-10 220V235M50 220V235M90 220V235M150 220V235M210 220V235"/>
 {% elif theme == 'space' %}<path fill="#b9c1da" d="M-130 204Q-40 188 70 198T270 192V250H-130Z"/><g fill="#97a2c4"><ellipse cx="-98" cy="232" rx="15" ry="5"/><ellipse cx="6" cy="222" rx="12" ry="4"/><ellipse cx="136" cy="236" rx="17" ry="5"/><ellipse cx="246" cy="240" rx="12" ry="4"/><ellipse cx="-16" cy="241" rx="7" ry="2.500"/></g>
 {% elif theme == 'dino' %}<path fill="#c9a35c" d="M-130 204Q-30 188 70 199T270 194V250H-130Z"/><g fill="#a8834a"><path d="M-6 222l4-7 3 5 4-6 3 6 5-4 0 8q-10 6-19-2ZM134 236l4-7 3 5 4-6 3 6 5-4 0 8q-10 6-19-2ZM-108 236l4-7 3 5 4-6 3 6 5-4 0 8q-10 6-19-2Z"/></g>
+{% elif theme == 'fox' %}<path fill="#8aa84e" d="M-130 204Q-30 184 70 199T270 194V250H-130Z"/><g fill="#d9722e"><path d="M-6 216Q2 206 14 212Q8 222 -6 216ZM134 238Q140 227 152 231Q148 242 134 238Z"/></g><g fill="#f0c24b"><path d="M-22 238Q-16 228 -4 232Q-8 242 -22 238ZM122 216Q130 208 140 214Q132 222 122 216Z"/></g><g fill="#c94f3a"><path d="M-112 232Q-104 223 -94 229Q-100 238 -112 232ZM22 242Q28 233 40 237Q34 246 22 242Z"/></g>
 {% elif theme == 'forest' %}<path fill="#4f9a63" d="M-130 204Q-30 184 70 199T270 194V250H-130Z"/><path fill="#fff1de" d="M-2 220H6V232H-2ZM137 226H144V236H137Z"/><path fill="#e2574c" d="M-10 222Q-8 208 2 208T14 222ZM131 228Q132 217 140.500 217T150 228Z"/><g fill="#fff3a6"><circle cx="-14" cy="150" r="2.500"/><circle cx="18" cy="186" r="2"/><circle cx="126" cy="168" r="2.500"/><circle cx="140" cy="130" r="2"/><circle cx="-4" cy="112" r="2"/></g>
 {% else %}<path fill="#6fb866" d="M-130 204Q-30 168 70 196T270 190V250H-130Z"/>{% endif %}
 {% endmacro %}
 
 {% macro gear_part(theme, name, c) %}{{ {'knight': knight, 'pirate': pirate, 'neon': neon, 'robot': robot, 'super': super,
-  'space': space, 'dino': dino, 'forest': forest}[theme](name, c) }}{% endmacro %}
+  'space': space, 'dino': dino, 'forest': forest, 'fox': fox}[theme](name, c) }}{% endmacro %}
 
 {% set boxes = {'knight': {'back': '12 104 116 116', 'feet': '42 178 56 56', 'left': '1 121 64 64', 'right': '75 34 100 100', 'pet': '-89 146 86 86',
   'head': '8 -14 124 124', 'home': '-182 18 190 190', 'palace': '118 32 152 176', 'wings': '-24 30 188 188', 'bigpet': '153 124 110 110'},
@@ -418,7 +462,9 @@
   'dino': {'back': '50 134 98 98', 'feet': '38 178 64 64', 'left': '-1 119 68 68', 'right': '68 36 106 106', 'pet': '-96 132 100 100',
   'head': '22 -2 96 96', 'home': '-160 56 154 154', 'palace': '102 10 200 200', 'wings': '-30 13 200 200', 'bigpet': '138 94 138 138'},
   'forest': {'back': '12 104 116 116', 'feet': '26 163 88 88', 'left': '-1 118 68 68', 'right': '68 24 114 114', 'pet': '-90 138 92 92',
-  'head': '16 -10 108 108', 'home': '-150 80 130 130', 'palace': '102 18 192 192', 'wings': '-28 20 196 196', 'bigpet': '138 102 130 130'}} %}
+  'head': '16 -10 108 108', 'home': '-150 80 130 130', 'palace': '102 18 192 192', 'wings': '-28 20 196 196', 'bigpet': '138 102 130 130'},
+  'fox': {'back': '62 126 98 98', 'feet': '38 176 64 64', 'left': '-1 119 68 68', 'right': '70 26 108 108', 'pet': '-92 146 86 86',
+  'head': '22 -2 96 96', 'home': '-162 58 152 152', 'palace': '102 28 186 186', 'wings': '-34 16 208 208', 'bigpet': '164 126 106 106'}} %}
 {# Alone, in the colours of the child's part of the board. #}
 {% macro gear_icon(theme, name, color) %}
 <svg viewBox="{{ boxes[theme][name] }}" aria-hidden="true">{{ gear_part(theme, name, {'main': 'var(--kc)', 'dark': 'var(--kt)', 'soft': 'var(--ks)', 'accent': accents[color]}) }}</svg>

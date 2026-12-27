@@ -212,3 +212,19 @@ def test_parents_set_good_days_and_rest_days(house):
     assert client.get("/admin/tasks/heroes").text.count("today to Fri Jan 1") == 2
     client.post("/admin/tasks/heroes/rest/1/remove")
     assert house.scalar("SELECT COUNT(*) FROM hero_rests") == 1
+
+
+def test_the_fox_theme_brings_ears_and_the_cub_early(house):
+    for theme in hero.THEMES:  # every theme has every piece, and as much gear at each level as the others
+        gear, world = hero.pieces_of(theme)
+        assert [at for at, _ in gear] == [at for at, _ in hero.GEAR]
+        assert {key for _, key in gear + world} == {key for _, key in hero.GEAR + hero.WORLD} == set(hero.THEMES[theme]["pieces"])
+    rules.adjust(house.db, 1, 90, "A good start", at(9))  # level 4
+    hero.pick_theme(house.db, 1, "fox")
+    child = house.db.execute("SELECT * FROM children WHERE id = 1").fetchone()
+    with house.app.test_request_context():
+        page = hero.page(house.db, child, at(9))
+        assert [(p["name"], p["state"]) for p in page["gear"][:3]] == [("Fox tail", "got"), ("Fox ears", "got"), ("Paw boots", "next")]
+        assert [(p["name"], p["state"]) for p in page["world"][:2]] == [("Fox cub", "got"), ("Fox den", "next")]
+        page = hero.page(house.db, dict(child, hero_theme="forest"), at(9))
+        assert [(p["name"], p["level"], p["state"]) for p in page["world"][:1]] == [("Fox", 10, "next")]

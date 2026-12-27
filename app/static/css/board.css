@@ -366,7 +366,7 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .gear.world{grid-gap:6px}
   .perks{grid-template-columns:1fr}
   .hearts{padding:5px 10px 2px}
-  .hero-themes{max-width:250px}
+  .hero-themes{max-width:300px}
   .hs svg{width:23px; height:23px; margin-right:1px}
   .hs{margin-right:8px}
   .hero-name span{font-size:16px}
@@ -379,9 +379,9 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .hero > .sh-close{position:absolute; left:calc(42% - 68px)}
   .hero-me{flex:0 0 42%; align-self:stretch}
   .hero-more{flex:1; min-width:0}
+  .hero-themes{max-width:300px}
 }
 @media (min-width:561px) and (max-width:1100px) and (orientation:landscape){
-  .hero-themes{max-width:250px}
   .gear li > svg{width:52px; height:52px}
   .gear li{font-size:13px}
   .badges{grid-template-columns:repeat(2,minmax(0,1fr))}

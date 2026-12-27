@@ -56,7 +56,7 @@ never lowers it. Levels bring gear, pets, places and real treats that you choose
 </tr>
 </table>
 
-There are eight themes to pick from. **Quests** are extra jobs that any child can take from the board. They earn badges
+There are nine themes to pick from. **Quests** are extra jobs that any child can take from the board. They earn badges
 and never cost stars.
 
 ### For the parents
@@ -265,7 +265,7 @@ to silver, gold and rainbow. Levels are shown on this page only, so the board do
   takes one, and below three of seven hearts the newest gear falls asleep until the next good days. Days off, sick days and
   days without jobs take nothing.
 - **Pets and places** come with higher levels and stay.
-- **Themes**: each child picks one. Knights, pirates, a magic forest and a neon city are open from the start, dinosaurs open
+- **Themes**: each child picks one. Knights, pirates, a magic forest, foxes and a neon city are open from the start, dinosaurs open
   at level 4, robots at 6, space at 9 and superheroes at 12.
 - **Treats** are real privileges for reaching a level, such as picking dinner. They wait on the first parent page until they
   are marked as given.

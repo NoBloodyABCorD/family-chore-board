@@ -19,6 +19,8 @@ AWARDED = f"(l.kind = 'adjustment' AND l.delta > 0 AND l.ref_type IS NULL AND {r
 GEAR = ((2, "back"), (3, "feet"), (5, "left"), (7, "right"), (13, "head"), (25, "wings"))
 WORLD = ((10, "pet"), (16, "home"), (20, "palace"), (30, "bigpet"))
 # Themes a child can pick, from which level, and what the pieces are called in them.
+# A theme can bring its pieces in its own order, with a "gear" or "world" of its own. Gear keeps the levels above, so that
+# a child has the same number of pieces in every theme.
 THEMES = {
     "knight": {"name": "Knight", "icon": "🏰", "level": 1, "pieces": {
         "back": "Cape", "feet": "Boots", "left": "Shield", "right": "Star wand", "head": "Helmet", "wings": "Wings",
@@ -29,6 +31,11 @@ THEMES = {
     "forest": {"name": "Magic forest", "icon": "🍄", "level": 1, "pieces": {
         "back": "Leaf cape", "feet": "Elf boots", "left": "Firefly lantern", "right": "Crystal staff", "head": "Antler crown", "wings": "Butterfly wings",
         "pet": "Fox", "home": "Mushroom house", "palace": "Tree house", "bigpet": "Unicorn"}},
+    "fox": {"name": "Fox", "icon": "🦊", "level": 1, "pieces": {
+        "back": "Fox tail", "feet": "Paw boots", "left": "Paw shield", "right": "Moon staff", "head": "Fox ears", "wings": "Leaf wings",
+        "pet": "Fox cub", "home": "Fox den", "palace": "Fox castle", "bigpet": "Snow fox"},
+        "gear": ((2, "back"), (3, "head"), (5, "feet"), (7, "left"), (13, "right"), (25, "wings")),
+        "world": ((4, "pet"), (10, "home"), (20, "palace"), (30, "bigpet"))},
     "neon": {"name": "Neon city", "icon": "🌃", "level": 1, "pieces": {
         "back": "Glow coat", "feet": "Rocket boots", "left": "Light shield", "right": "Light staff", "head": "Visor", "wings": "Jet wings",
         "pet": "Robot cat", "home": "Neon tower", "palace": "Sky city", "bigpet": "Big robot"}},
@@ -119,6 +126,11 @@ def _rests(db, child_id: int, on: date) -> bool:
                     or rules.scheduled_routines(db, on, child_id)))
 
 
+def pieces_of(theme: str) -> tuple:
+    """The gear, then the pets and places of a theme, each with its level, lowest first."""
+    return THEMES[theme].get("gear", GEAR), THEMES[theme].get("world", WORLD)
+
+
 def fresh(owned: int, left: int) -> int:
     """How many pieces of gear still work. From 3 hearts up all do; below, the newest go first, and at 0 none is left."""
     return min(owned, -(-owned * left // 3)) if left > 0 else 0
@@ -207,13 +219,14 @@ def page(db, child, now) -> dict:
     start_on = rules.week_start(now.date(), int(get_setting(db, "week_start", "5")))
     theme = child["hero_theme"] if child["hero_theme"] in THEMES else "knight"
     energy = hearts(db, child["id"], now.date())
-    owned = sum(level >= at for at, _ in GEAR)
+    gear, world = pieces_of(theme)
+    owned = sum(level >= at for at, _ in gear)
     working, soon = fresh(owned, energy["left"]), fresh(owned, energy["left"] - 2)
 
     def pieces(kinds):
         return [{"level": at, "key": key, "name": THEMES[theme]["pieces"][key], "state": "got" if level >= at else "later"}
                 for at, key in kinds]
-    gear, world = pieces(GEAR), pieces(WORLD)
+    gear, world = pieces(gear), pieces(world)
     for number, piece in enumerate(gear[:owned]):
         piece["state"] = "worn-out" if number >= working else "tired" if number >= soon else "got"
     for kind in (gear, world):

@@ -86,11 +86,14 @@ def avatar(view, spec):
 def hero_picture(theme, worn, world, spec):
     """A child as a hero, with the first pieces of gear, pets and places. All in the address, as above."""
     parts = figures.read_spec(spec)
-    if not parts or theme not in hero.THEMES or worn > len(hero.GEAR) or world > len(hero.WORLD):
+    if not parts or theme not in hero.THEMES:
+        abort(404)
+    gear, places = hero.pieces_of(theme)
+    if worn > len(gear) or world > len(places):
         abort(404)
     skin, blush = figures.SKINS[parts["skin"]]
     return Response(render_template("avatar.svg", a=parts, view="hero", skin=skin, blush=blush, theme=theme,
-                                    worn=[key for _, key in hero.GEAR[:worn] + hero.WORLD[:world]]), mimetype="image/svg+xml")
+                                    worn=[key for _, key in gear[:worn] + places[:world]]), mimetype="image/svg+xml")
 
 
 @bp.get("/hero/<int:child_id>")
