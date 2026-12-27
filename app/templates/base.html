@@ -7,7 +7,7 @@
 {# Without JavaScript the page reloads itself, and an open sheet goes back to the board. #}
 <noscript><meta http-equiv="refresh" content="{{ '120;url=/' if sheet else '60;url=/' }}"></noscript>
 <title>{{ family_name }} chore board</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="/static/img/icon.svg?v={{ build }}">
 <link rel="stylesheet" href="/static/css/board.css?v={{ build }}">
 {% if look %}<link rel="stylesheet" href="/static/css/themes/seasons.css?v={{ build }}">
 {% endif %}<script src="/static/js/htmx.min.js?v={{ build }}" defer></script>

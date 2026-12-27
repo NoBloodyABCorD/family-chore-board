@@ -3,12 +3,16 @@
 {% from "_face.html" import face %}
 <div class="head{% if goals|length > 1 %} many{% endif %}">
 <header class="top">
-  <div class="badge">{{ icon('⭐') }}</div>
   <div class="grow">
-    <h1>{{ family_name }}</h1>
+    <div class="title">
+      {% if faces %}<div class="peek" aria-hidden="true">{% for f in faces %}<span style="--skin:{{ f.skin }}"><img src="{{ f.url }}" alt=""></span>{% endfor %}</div>{% endif %}
+      <h1{% if family_name|length > 20 %} class="long"{% endif %}>{{ family_name }}</h1>
+    </div>
+  </div>
+  <div class="when">
+    <div class="clock t">{{ clock }}<small>{{ clock_ampm }}</small></div>
     <div class="dayline">{{ day_label }}</div>
   </div>
-  <div class="clock t">{{ clock }}<small>{{ clock_ampm }}</small></div>
 </header>
 
 {% if goals %}

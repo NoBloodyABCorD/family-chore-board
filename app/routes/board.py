@@ -31,7 +31,8 @@ def page_date() -> date:
 def live(db, now) -> tuple[str, str]:
     """The #live block and a hash of what it shows."""
     view, look = board_view.board(db, now), theme.body_classes(db, now.date())
-    inner = render_template("_live.html", friends=figures.in_scene(view["kids"], look), **view)
+    inner = render_template("_live.html", friends=figures.in_scene(view["kids"], look),
+                            faces=figures.over_title(view["kids"]), **view)
     version = hashlib.sha256(inner.encode()).hexdigest()[:16]
     return render_template("_live_wrap.html", inner=inner, version=version, look=look), version
 
@@ -76,7 +77,8 @@ def refresh():
 def avatar(view, spec):
     """One drawing. Everything it shows is in its address, so nothing is looked up."""
     parts = figures.read_spec(spec) or abort(404)
-    return Response(render_template("avatar.svg", a=parts, view=view), mimetype="image/svg+xml")
+    skin, blush = figures.SKINS[parts["skin"]]
+    return Response(render_template("avatar.svg", a=parts, view=view, skin=skin, blush=blush), mimetype="image/svg+xml")
 
 
 @bp.get("/sheet/close")

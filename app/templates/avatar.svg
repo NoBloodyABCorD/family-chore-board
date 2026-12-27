@@ -1,9 +1,7 @@
-{# One child's figure in cut paper. Expects: a (color and every part from services/avatar.py), view.
+{# One child's figure in cut paper. Expects: a (color and every part from services/avatar.py), view,
+   skin and blush (two colours, also from there).
    view: face (head and shoulders), or the whole figure in everyday, warm or rain clothes.
    It is shown as a picture, so the paper shadows are drawn once and cost the screen nothing after that. #}
-{% set skin, blush = {
-  'light': ('#fbdcc4','#f3a48f'), 'peach': ('#f3c6a0','#e58f74'), 'honey': ('#dfa878','#cf7a58'),
-  'tan': ('#c08552','#a8593a'), 'brown': ('#915c38','#7a3b2a'), 'deep': ('#714a34','#97493a')}[a.skin] %}
 {% set hair = {'black': '#2b2a30', 'dark': '#4a3026', 'brown': '#76492c', 'sandy': '#b0834f', 'blond': '#ecc566',
   'ginger': '#d9722e', 'auburn': '#96402a', 'silver': '#aab1ba'}[a.haircolor] %}
 {# Clothes: the favourite colour, a darker and a lighter shade of it, and one that goes with it. #}

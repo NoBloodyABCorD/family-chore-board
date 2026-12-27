@@ -63,7 +63,8 @@ def test_a_figure_is_tried_out_then_saved_and_shown(house, parent):
     page = text(parent.get(board, headers={"HX-Request": "true"}))
     assert 'class="kid red"' in page
     assert "/avatar/face/red-tan-bun" in page and "/avatar/warm/red-tan-bun" in page  # it is winter
-    assert page.count("/avatar/") == 2  # the others have no figure yet
+    assert page.count("/avatar/") == 3  # over the title, by the name and in the landscape; the others have no figure yet
+    assert re.search(r'class="peek".*--skin:#c08552.*/avatar/face/red-tan-bun', page)  # hands in the colour of the face
     house.task(2)
     assert "/avatar/face/red-tan-bun" in text(parent.get("/admin/tasks"))
 

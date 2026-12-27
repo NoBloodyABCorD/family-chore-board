@@ -44,10 +44,21 @@ h1,h2,.t,.goal-title,.goal-num,.kn,.av,.bank b,.tn,.tv,.sp{font-family:'Baloo 2'
 
 /* ---------- top ---------- */
 .top{display:flex; align-items:center}
-.badge{width:48px; height:48px; margin-right:12px; border-radius:16px; background:#ffd768; display:flex; align-items:center;
-       justify-content:center; font-size:27px; box-shadow:0 3px 0 #e0b53d}
-h1{font-size:33px; line-height:1}
-.dayline{font-size:15px; color:var(--dim)}
+/* The name is on a strip of paper, and the children look over it. Each face is 48px of its own part of the row; with many
+   children the parts get narrower and the faces overlap. The strip covers their chins, and the hands lie on it. */
+.title{display:inline-block; max-width:100%; vertical-align:top}
+.peek{display:flex; height:32px; margin:-11px 0 0; padding:0 10px}
+.peek span{position:relative; flex:0 1 auto; width:48px; min-width:0; height:32px; margin-right:7px}
+.peek span:last-child{margin-right:0}
+.peek img{position:absolute; top:0; left:50%; width:48px; height:48px; margin-left:-24px}
+.peek span::before,.peek span::after{content:''; position:absolute; z-index:1; bottom:-5px; left:0; width:10px; height:10px; border-radius:5px;
+  background:var(--skin); box-shadow:0 1px 1px rgba(20,35,55,.45)}
+.peek span::after{left:auto; right:0}
+h1{position:relative; padding:3px 16px 1px; font-size:31px; line-height:1; color:var(--ink); background:#fffdf6; border-radius:5px 9px 4px 8px;
+   box-shadow:0 3px 5px rgba(20,35,55,.32)}
+h1.long{font-size:24px}
+.when{margin-left:10px; text-align:right}
+.dayline{font-size:15px; line-height:1.25; white-space:nowrap; color:var(--dim)}
 .clock{font-size:32px; line-height:1}
 .clock small{font-size:18px; margin-left:3px}
 
@@ -265,7 +276,10 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .goals{grid-template-columns:1fr}
   .tiles{grid-template-columns:1fr}
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
-  h1{font-size:26px}
+  h1{padding-left:12px; padding-right:12px; font-size:25px}
+  h1.long{font-size:18px}
+  .peek{margin-top:-13px}
+  .dayline{font-size:13px}
   .strip-head{display:block}
   .pick{grid-template-columns:repeat(auto-fit,minmax(84px,1fr)); grid-gap:7px}
   .who{padding:10px 5px}
@@ -282,6 +296,7 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .step .tic{width:42px; height:42px; font-size:25px; margin-right:10px}
   .step .tn{font-size:20px}
 }
+@media (max-width:380px){h1{padding-left:10px; padding-right:10px; font-size:21px}}
 /* A narrow child's part has no room for the kind of day and the words after the week's stars. */
 @media (max-width:700px),(max-width:1500px) and (orientation:landscape){
   .day ~ .wk{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0)}
@@ -313,8 +328,11 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .tic{width:34px; height:34px; font-size:20px; margin-right:7px}
 }
 @media (min-width:561px) and (max-width:899px) and (orientation:landscape){
-  h1{font-size:22px}
-  .badge{width:38px; height:38px; margin-right:8px; font-size:21px}
+  h1{font-size:21px}
+  h1.long{font-size:20px}
+  .peek{height:26px; margin-top:-10px}
+  .peek span{width:38px; height:26px}
+  .peek img{width:38px; height:38px; margin-left:-19px}
   .clock{font-size:24px}
   .clock small{font-size:14px}
   .dayline,.ksub{font-size:13px}
@@ -345,7 +363,6 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .friends .small{--w:47}
   .friends .tall{--w:61}
   .wrap > * + *{margin-top:6px}
-  .top .badge{width:42px; height:42px}
   .goal{padding:4px 12px}
   .goal-title,.goal-num{font-size:21px}
   .goal-bar{height:11px; margin:2px 0}

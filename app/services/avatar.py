@@ -24,6 +24,11 @@ PARTS = {
     "extra": {"none": "none", "cap": "cap", "bow": "bow", "flower": "flower", "crown": "crown"},
     "size": {"medium": "medium", "small": "small", "tall": "tall"},
 }
+# skin -> its colour and the blush on it
+SKINS = {
+    "light": ("#fbdcc4", "#f3a48f"), "peach": ("#f3c6a0", "#e58f74"), "honey": ("#dfa878", "#cf7a58"),
+    "tan": ("#c08552", "#a8593a"), "brown": ("#915c38", "#7a3b2a"), "deep": ("#714a34", "#97493a"),
+}
 # Where the figures stand in each landscape: pixels from the left, and from the bottom to their feet, in the 800 px wide
 # picture. All on open ground, or behind something small that then covers a little of their legs.
 PLACES = {
@@ -54,6 +59,11 @@ def address(view: str, color: str, parts: dict) -> str:
 def child_address(child, view="face") -> str | None:
     parts = of(child)
     return address(view, child["color"], parts) if parts else None
+
+
+def over_title(kids) -> list[dict]:
+    """The faces that look over the title, with the colour of their hands."""
+    return [{"url": child_address(kid), "skin": SKINS[of(kid)["skin"]][0]} for kid in kids if kid["avatar"]]
 
 
 def read_spec(spec: str) -> dict | None:
