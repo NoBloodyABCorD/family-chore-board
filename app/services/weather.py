@@ -1,4 +1,4 @@
-"""Optional live weather from Open-Meteo, off unless setup.toml turns it on.
+"""Optional live weather from Open-Meteo, off unless a parent turns it on.
 
 The server asks, never the screen showing the board, and sends only the location rounded to about 10 km. No account or key.
 Lookups run in a background thread, so the board never waits for them.
@@ -48,6 +48,12 @@ def _update(latitude, longitude):
         return
     with _lock:
         _state.update(found=time.monotonic(), look=look)
+
+
+def forget() -> None:
+    """The location changed: look again at the next chance."""
+    with _lock:
+        _state.update(asked=None, found=None, look=None)
 
 
 def current(latitude: float, longitude: float) -> str | None:

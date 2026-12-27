@@ -1,4 +1,7 @@
-"""Reads data/setup.toml: the family, the shared goals, the rewards and the award buttons."""
+"""Reads data/setup.toml: the family, the shared goals, the rewards and the award buttons.
+
+The file is optional and read once, at the first start. An install from before the parent pages could change
+these things has read it many times, so apply() also updates what is already there."""
 
 import json
 import tomllib
@@ -102,6 +105,7 @@ def load(path: Path) -> dict:
 def apply(db, data: dict, now: datetime) -> None:
     """Nothing is deleted: what is no longer in the file is switched off and keeps its history."""
     with write(db):
+        set_setting(db, "setup_read", "1")
         first_weekday = WEEKDAYS.index(data["week_start"])
         set_setting(db, "family_name", data["family_name"])
         set_setting(db, "timezone", data["timezone"])

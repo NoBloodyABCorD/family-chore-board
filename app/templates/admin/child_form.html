@@ -8,7 +8,13 @@
 <h1>{{ child.name }}</h1>
 {# Every choice redraws the pictures. Without JavaScript they change on Save. #}
 <form method="post" hx-get="/admin/children/{{ child.id }}" hx-trigger="change" hx-target="#parts" hx-swap="outerHTML" hx-sync="this:replace">
+  <label>Name<input name="name" value="{{ child.name }}" maxlength="30" autocomplete="off" required></label>
   {% include "admin/_child_parts.html" %}
   <div class="actions"><button class="go">Save</button><a class="button" href="/admin/children">Cancel</a></div>
+</form>
+<h2>Take {{ child.name }} off the board</h2>
+<form method="post" action="/admin/children/{{ child.id }}/hide" class="panel">
+  <p>Stars, jobs and history are kept, and nothing counts as missed meanwhile. You can bring {{ child.name }} back on the Children page.</p>
+  <button>Take off the board</button>
 </form>
 {% endblock %}

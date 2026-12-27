@@ -1,4 +1,4 @@
-{% from "_icons.html" import drawn_icons %}
+{% from "_icons.html" import drawn_icons, icon %}
 {% from "_face.html" import face %}
 {% macro errors(form) %}
 {% if form.errors %}<ul class="flash error" role="alert">{% for e in form.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
@@ -48,15 +48,41 @@
 {{ icon_list() }}
 {% endmacro %}
 
-{# The steps of a routine or the choices of a job. #}
-{% macro rows(items, prefix, word) %}
+{# Pictures to tap, for rewards and goals. An emoji that is not among them can be typed. #}
+{% macro icon_picker(chosen) %}
+{% set pictures = drawn_icons[4:] + "🎮 📱 🍬 🎁 🎨 📚 🎂 🎈 🎳 🏊 🚲 🎵".split() %}
+<fieldset><legend>Picture</legend><div class="chips">
+  {% for i in ([chosen] if chosen and chosen not in pictures else []) + pictures %}
+  <label class="choice"><input type="radio" name="icon" value="{{ i }}"{% if i == chosen %} checked{% endif %}><span class="pic">{{ icon(i) }}<span class="sr">{{ i }}</span></span></label>
+  {% endfor %}
+</div></fieldset>
+<label>Or another emoji<input class="tiny" name="icon_other" maxlength="16" autocomplete="off"></label>
+{% endmacro %}
+
+{# Buttons that move one row of a list up or down. #}
+{% macro movers(url, name, loop) %}
+{% if loop.length > 1 %}
+<div class="movers">
+  <form method="post" action="{{ url }}/up"><button aria-label="Move {{ name }} up"{% if loop.first %} disabled{% endif %}><span class="up">{{ icon('chevron') }}</span></button></form>
+  <form method="post" action="{{ url }}/down"><button aria-label="Move {{ name }} down"{% if loop.last %} disabled{% endif %}>{{ icon('chevron') }}</button></form>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro timezone(chosen, zones) %}
+<label>Time zone<input name="timezone" value="{{ chosen }}" list="zones" autocomplete="off" placeholder="Europe/London" required></label>
+<datalist id="zones">{% for z in zones %}<option value="{{ z }}">{% endfor %}</datalist>
+{% endmacro %}
+
+{# The steps of a routine, the choices of a job or the extras of a goal. #}
+{% macro rows(items, prefix, word, ordered=true, least=0, most=1000) %}
 {% for s in items %}
 <div class="steprow">
-  <input type="hidden" name="{{ prefix }}_id" value="{{ s.id }}">
-  <input name="{{ prefix }}_order" type="number" min="1" max="99" value="{{ loop.index }}" aria-label="Order">
+  {% if ordered %}<input type="hidden" name="{{ prefix }}_id" value="{{ s.id }}">
+  <input name="{{ prefix }}_order" type="number" min="1" max="99" value="{{ loop.index }}" aria-label="Order">{% endif %}
   <input name="{{ prefix }}_icon" value="{{ s.icon }}" maxlength="16" list="icons" placeholder="icon" aria-label="Icon">
   <input name="{{ prefix }}_title" value="{{ s.title }}" maxlength="60" placeholder="new {{ word }}" aria-label="{{ word|capitalize }} {{ loop.index }}">
-  <input name="{{ prefix }}_points" type="number" min="0" max="1000" value="{{ s.points }}" aria-label="Stars">
+  <input name="{{ prefix }}_points" type="number" min="{{ least }}" max="{{ most }}" value="{{ s.points }}" aria-label="Stars">
 </div>
 {% endfor %}
 {% endmacro %}

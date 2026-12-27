@@ -13,7 +13,7 @@ from flask import Flask, abort, request
 
 from . import db as database
 from . import setup_file
-from .services import avatar, hero, quests
+from .services import avatar, family, hero, quests
 
 # Pages may load only the app's own files. 'unsafe-inline' covers the width of progress bars.
 CONTENT_POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
@@ -46,7 +46,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.before_request(_refuse_other_sites)
     app.after_request(_headers)
 
-    from .routes import admin, board
+    from .routes import admin, board, household  # noqa: F401 - household adds its pages to admin
     app.register_blueprint(board.bp)
     app.register_blueprint(admin.bp)
     app.cli.add_command(_reset_pin)
@@ -58,7 +58,9 @@ def _prepare_data(app: Flask, setup_path: Path) -> None:
     db = database.connect(app.config["DATABASE"])
     try:
         database.prepare(db)
-        setup = setup_file.load(setup_path) if setup_path.exists() else None
+        # The file is read once. After that the parent pages decide, and a restart must not undo what was changed there.
+        first = database.get_setting(db, "setup_read") is None
+        setup = setup_file.load(setup_path) if first and setup_path.exists() else None
         zone = ZoneInfo(setup["timezone"] if setup else database.get_setting(db, "timezone", "UTC"))
         app.config["ZONE"] = zone
         now = app.config["UTCNOW"]().astimezone(zone)
@@ -70,8 +72,8 @@ def _prepare_data(app: Flask, setup_path: Path) -> None:
         app.secret_key = database.get_setting(db, "secret_key")
         if setup:
             setup_file.apply(db, setup, now)
-        else:
-            app.logger.warning("No %s yet. Copy setup.example.toml there, edit it and restart.", setup_path)
+        elif not family.is_set_up(db):
+            app.logger.warning("Nobody is set up yet. Open /admin to choose a PIN and add the children.")
     finally:
         db.close()
 

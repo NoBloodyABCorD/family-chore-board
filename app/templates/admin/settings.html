@@ -1,0 +1,49 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% set v = form.values %}
+{% block title %}Settings{% endblock %}
+{% block main %}
+<h1>Settings</h1>
+{{ f.errors(form) }}
+<form method="post">
+  <div class="panel">
+    <label>Name on the board<input name="family_name" value="{{ v.family_name }}" maxlength="40" required></label>
+    {{ f.timezone(v.timezone, zones) }}
+    <label>The week starts on<select name="week_start">
+      {% for day in weekdays %}<option value="{{ loop.index0 }}"{% if loop.index0 == v.week_start %} selected{% endif %}>{{ day|capitalize }}</option>{% endfor %}
+    </select></label>
+    <p class="hint">Weekly goals and "this week" start again at midnight before that day.</p>
+  </div>
+  <h2>Award buttons</h2>
+  <div class="panel">
+    <p class="hint">One-tap buttons on the front page. Use a minus sign to take stars away. Empty a name to remove a button.</p>
+    {% for p in v.presets + [{"label": "", "delta": ""}] * form.SPARE_PRESETS %}
+    <div class="steprow short">
+      <input name="preset_label" value="{{ p.label }}" maxlength="60" placeholder="new button" aria-label="Button {{ loop.index }}">
+      <input name="preset_stars" type="number" min="-1000" max="1000" value="{{ p.delta }}" placeholder="★" aria-label="Stars">
+    </div>
+    {% endfor %}
+  </div>
+  <h2>How the board looks</h2>
+  <div class="panel">
+    <div class="row">
+      <label>Season<select name="season">
+        {% for value in ["auto"] + seasons|list + ["off"] %}<option value="{{ value }}"{% if value == v.look.season %} selected{% endif %}>{{ {"auto": "Follow the date", "off": "Plain board"}.get(value, value|capitalize) }}</option>{% endfor %}
+      </select></label>
+      <label>You live in the<select name="hemisphere">
+        {% for h in ("north", "south") %}<option value="{{ h }}"{% if h == v.look.hemisphere %} selected{% endif %}>{{ h|capitalize }}ern half</option>{% endfor %}
+      </select></label>
+    </div>
+    <details{% if v.look.live_weather %} open{% endif %}>
+      <summary>Live weather</summary>
+      <p class="hint">Off by default, and the only thing here that uses the internet. The server sends this location, rounded to about 10 km, to Open-Meteo.com every 30 minutes.</p>
+      <label class="check"><input type="checkbox" name="live_weather"{% if v.look.live_weather %} checked{% endif %}> Follow the real weather</label>
+      <div class="row">
+        <label>Latitude<input name="latitude" inputmode="text" value="{{ v.look.latitude if v.look.latitude is not none }}" placeholder="40.7"></label>
+        <label>Longitude<input name="longitude" inputmode="text" value="{{ v.look.longitude if v.look.longitude is not none }}" placeholder="-74.0"></label>
+      </div>
+    </details>
+  </div>
+  <div class="actions"><button class="go">Save</button><a class="button" href="/admin">Cancel</a></div>
+</form>
+{% endblock %}

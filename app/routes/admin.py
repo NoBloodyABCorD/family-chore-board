@@ -11,7 +11,7 @@ from flask import (Blueprint, abort, current_app, flash, redirect, render_templa
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..db import get_db, get_setting, set_setting, write
-from ..services import avatar, board_view, forms, hero, rules, theme
+from ..services import avatar, board_view, family, forms, hero, rules, theme
 from ..services.rules import RuleError
 from . import current
 
@@ -46,6 +46,8 @@ def require_pin():
         return redirect(url_for("admin.login"))
     if not session.get("keep"):
         session["until"] = time.time() + SHORT_SESSION.total_seconds()
+    if request.endpoint not in ("admin.start", "admin.logout") and not family.is_set_up(get_db()):
+        return redirect(url_for("admin.start"))
     return None
 
 
@@ -160,7 +162,8 @@ def index():
              for goal in rules.running_goals(db, now) + rules.ended_goals(db, now)]
     perks = [dict(p, child=k) for k in kids for p in hero.perks(db, k["id"], hero.level_at(hero.stars_earned(db, k["id"])))
              if p["state"] == "ready"]
-    return render_template("admin/index.html", taps=taps, perks=perks, requests=requests, misses=misses, skip_days=skip_days,
+    nothing_to_do = not db.execute("SELECT 1 FROM tasks UNION ALL SELECT 1 FROM routines").fetchone()
+    return render_template("admin/index.html", nothing_to_do=nothing_to_do, taps=taps, perks=perks, requests=requests, misses=misses, skip_days=skip_days,
                            goals=goals, kids=kids, day_changes=day_changes, day_picks=day_picks(today), day_types=rules.DAY_TYPES,
                            day_icons=board_view.DAY_ICONS, presets=json.loads(get_setting(db, "award_presets", "[]")),
                            adjust=session.pop("adjust", {"errors": {}}), today=today.isoformat(),
@@ -374,20 +377,52 @@ PART_TITLES = {"skin": "Skin", "hair": "Hair", "haircolor": "Hair color", "mouth
 
 @bp.get("/children")
 def children():
-    return render_template("admin/children.html", kids=board_view.children(get_db()))
+    db = get_db()
+    return render_template("admin/children.html", kids=board_view.children(db), hidden=family.hidden_children(db))
+
+
+def child_name() -> str:
+    return request.form.get("name", "").strip()[:30]
+
+
+@bp.post("/children")
+def add_child():
+    if not child_name():
+        flash("Write the child's name.", "error")
+        return redirect(url_for("admin.children"), 303)
+    child_id = family.add_child(get_db(), child_name())
+    flash(f"{child_name()} is on the board. Now make their figure, or do that later.")
+    return redirect(url_for("admin.edit_child", child_id=child_id), 303)
+
+
+@bp.post("/children/<int:child_id>/<any(up, down):way>")
+def move_child(child_id, way):
+    family.move(get_db(), "children", child_id, -1 if way == "up" else 1)
+    return redirect(url_for("admin.children"), 303)
+
+
+@bp.post("/children/<int:child_id>/<any(hide, show):choice>")
+def show_child(child_id, choice):
+    db, now = current()
+    child = db.execute("SELECT * FROM children WHERE id = ?", (child_id,)).fetchone() or abort(404)
+    if family.show_child(db, child_id, choice == "show", now):
+        flash(f"{child['name']} is back on the board." if choice == "show" else
+              f"{child['name']} is off the board. Their stars and history are kept.")
+    return redirect(url_for("admin.children"), 303)
 
 
 @bp.route("/children/<int:child_id>", methods=["GET", "POST"])
 def edit_child(child_id):
-    """The figure maker. Choices in the address are tried out; posting them saves them."""
+    """The name and the figure maker. Choices in the address are tried out; posting them saves them."""
     db = get_db()
     child = db.execute("SELECT * FROM children WHERE id = ? AND active = 1", (child_id,)).fetchone() or abort(404)
     sent = request.values
     parts = avatar.clean(sent if "skin" in sent else avatar.of(child) or {})
     color = sent.get("color") if sent.get("color") in avatar.COLORS else child["color"]
     if request.method == "POST":
-        db.execute("UPDATE children SET avatar = ?, color = ? WHERE id = ?", (json.dumps(parts), color, child_id))
-        flash(f"Saved: {child['name']}")
+        name = child_name() or child["name"]
+        db.execute("UPDATE children SET name = ?, avatar = ?, color = ? WHERE id = ?", (name, json.dumps(parts), color, child_id))
+        flash(f"Saved: {name}")
         return redirect(url_for("admin.children"), 303)
     groups = [{"title": "Favorite color, also for the clothes", "name": "color", "chosen": color, "options": [
         {"value": c, "label": c, "whole": True, "url": avatar.address("everyday", c, parts)} for c in avatar.COLORS]}]

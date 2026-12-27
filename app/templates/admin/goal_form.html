@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% set v = form.values %}
+{% block title %}{{ v.title or "New goal" }}{% endblock %}
+{% block main %}
+<h1>{{ goal.title if goal else "New goal" }}</h1>
+{{ f.errors(form) }}
+<form method="post" class="panel">
+  <div class="row">
+    <label class="wide">What for<input name="title" value="{{ v.title }}" maxlength="60" placeholder="Movie trip" required></label>
+    <label class="small">Stars<input type="number" name="target" min="1" max="100000" value="{{ v.target }}" required></label>
+  </div>
+  {{ f.icon_picker(v.icon) }}
+  <fieldset><legend>When</legend>
+    <label class="check"><input type="radio" name="when" value="weekly"{% if v.weekly %} checked{% endif %}> Every week, starting again at 0</label>
+    <label class="check"><input type="radio" name="when" value="dates"{% if not v.weekly %} checked{% endif %}> Once, between these dates</label>
+    <div class="row">
+      <label>First day<input type="date" name="starts_on" value="{{ '' if v.weekly and goal else v.starts_on or '' }}"></label>
+      <label>Last day<input type="date" name="ends_on" value="{{ '' if v.weekly and goal else v.ends_on or '' }}"></label>
+    </div>
+  </fieldset>
+  <p class="hint">Stars earned since the first day count, also when you add the goal later.</p>
+  <details{% if v.tiers[0].title %} open{% endif %}>
+    <summary>Extras for even more stars</summary>
+    <p class="hint">For example "Arcade money" at 400 when the goal itself is 300. Empty a name to remove an extra.</p>
+    {{ f.rows(v.tiers, "tier", "extra", ordered=false, least=1, most=100000) }}
+    {{ f.icon_list() }}
+  </details>
+  {% if goal %}<label class="check"><input type="checkbox" name="active"{% if v.active %} checked{% endif %}> On the board</label>{% endif %}
+  <div class="actions"><button class="go">Save</button><a class="button" href="/admin/rewards#goals">Cancel</a></div>
+</form>
+{% endblock %}

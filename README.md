@@ -86,13 +86,12 @@ You need Docker with Compose.
 git clone https://github.com/NoBloodyABCorD/family-chore-board.git
 cd family-chore-board
 mkdir data
-cp setup.example.toml data/setup.toml    # then put your own family in it
 docker compose up -d --build
 ```
 
 1. Open `http://<your server>:8787/admin` and choose a parent PIN. Do this first: until a PIN exists,
    anyone on your network can set it.
-2. Add jobs and routines there.
+2. Write down your children, then add jobs, routines, rewards and a family goal.
 3. Open `http://<your server>:8787` on any phone, tablet or computer the children use.
 
 > [!WARNING]
@@ -121,8 +120,22 @@ docker compose exec chore-board flask --app app reset-pin
 
 | What | Where |
 | --- | --- |
-| Family name, time zone, children, rewards, family goals, award buttons, season, live weather | `data/setup.toml`, read at every start |
-| Jobs, routines, manual stars, school and daycare days, days off, weather look, figures and favorite colors | the parent pages |
+| Jobs waiting, manual stars, school and daycare days, days off, weather look | **Waiting**, the first parent page |
+| Jobs and routines | **Jobs** and **Routines** |
+| Names, order, figures and favorite colors, and who is on the board | **Children** |
+| The shop and the family goals | **Rewards** |
+| Board name, time zone, first day of the week, award buttons, season, live weather | **Settings**, at the bottom of the first page |
+
+A child you take off the board keeps their stars, jobs and history, and can come back.
+
+<details>
+<summary><b>Setting up from a file instead</b></summary>
+
+Copy `setup.example.toml` to `data/setup.toml` and edit it before the first start. The app reads it once. After that the
+parent pages decide, and changes to the file do nothing. An install from before the parent pages could change these things
+reads its file one last time when it is updated, so nothing in it is lost.
+
+</details>
 
 Your family's details stay in the `data` folder, which git ignores.
 
@@ -187,9 +200,9 @@ than fit, the board scrolls.
 <details>
 <summary><b>Seasons and live weather</b></summary>
 
-Set `season = "off"` under `[look]` for the plain board. Job colours mean the same in every look.
+Choose **Plain board** as the season under **Settings** for a board without landscape. Job colours mean the same in every look.
 
-With `live_weather = true` the server asks [Open-Meteo](https://open-meteo.com) for the current weather every
+With **Live weather** on, the server asks [Open-Meteo](https://open-meteo.com) for the current weather every
 30 minutes and sends it your location rounded to about 10 km. The phones, tablets and computers showing the board never contact it. If a lookup fails, the
 last weather is kept for up to 3 hours, and then the parents' pick is used. Open-Meteo is free for non-commercial
 use, and its data is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
@@ -202,7 +215,7 @@ use, and its data is under [CC BY 4.0](https://creativecommons.org/licenses/by/4
 Under **Children** on the parent pages, a parent puts together a paper figure for each child and picks a favorite color.
 The face stands beside the child's name everywhere. The whole figure stands in the season's landscape, with a hat and
 scarf in winter and an umbrella in the rain. The favorite color is used for the child's part of the board and for the
-clothes. Until a figure is made, the board shows the first letter of the name and uses `color` from `data/setup.toml`.
+clothes. Until a figure is made, the board shows the first letter of the name in the color the child got when they were added.
 
 </details>
 
@@ -229,10 +242,6 @@ Quests are extra jobs that any child can take from the board, and that never cos
 
 </details>
 
-## Not built yet
-
-- Parent pages for rewards, goals, and adding or renaming children. These are in `data/setup.toml` for now.
-
 ## Develop
 
 Python 3.14, Flask, Jinja, [htmx](https://htmx.org) and SQLite.
@@ -258,7 +267,9 @@ newer browser features so that older tablets can show them.
 | `app/services/rules.py` | everything that changes stars |
 | `app/services/board_view.py` | turns the database into what the board shows |
 | `app/services/forms.py` | checks and saves the parent forms |
-| `app/routes/` | `board.py` for the children's page, `admin.py` for parents |
+| `app/services/family.py` | adds, hides and orders children, and saves the settings |
+| `app/setup_file.py` | reads the optional `setup.toml` at the first start |
+| `app/routes/` | `board.py` for the children's page, `admin.py` and `household.py` for parents |
 | `app/services/theme.py`, `weather.py` | the season and weather look |
 | `app/static/css/themes/seasons.css` | those looks; pictures are in `app/static/img/themes/` |
 | `app/services/avatar.py`, `app/templates/avatar.svg` | the parts of a child's figure, and its drawing |

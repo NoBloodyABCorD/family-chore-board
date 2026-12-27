@@ -7,6 +7,18 @@
 {% endmacro %}
 {% macro wrong(field) %}{% if field in adjust.errors %}<small class="wrong" role="alert">{{ adjust.errors[field] }}</small>{% endif %}{% endmacro %}
 {% block main %}
+{% if nothing_to_do %}
+<h1>Next steps</h1>
+<div class="panel">
+  <p>The board is ready. It still needs something to do.</p>
+  <ol>
+    <li><a href="/admin/tasks/new">Add a job</a>, such as setting the table</li>
+    <li><a href="/admin/routines/new">Add a routine</a>, such as the steps before bed</li>
+    <li><a href="/admin/rewards">Choose rewards and a family goal</a></li>
+    <li><a href="/admin/children">Make the children's figures</a></li>
+  </ol>
+</div>
+{% endif %}
 <h1>Waiting for you</h1>
 {% for t in taps %}
 <section class="panel item {{ t.color }}">
@@ -71,6 +83,7 @@
   <p>{{ g.when }}: <b>{{ stars(g.earned) }}</b> earned.
     {%- for t in g.tiers %} {{ icon(t.icon or '⭐') }} {{ t.title }} at {{ stars(t.target) }}{% if g.earned >= t.target %}: reached! {{ icon('🎉') }}{% elif not loop.last %},{% endif %}{% endfor %}</p>
   {% endfor %}
+  <p><a class="button" href="/admin/rewards#goals">Change goals</a></p>
 </div>
 {% endif %}
 
@@ -149,5 +162,5 @@
 </form>
 {% endif %}
 
-<div class="actions foot"><a class="button" href="/">Open the board</a>{{ button("/admin/logout", "Sign out") }}</div>
+<div class="actions foot"><a class="button" href="/">Open the board</a><a class="button" href="/admin/settings">Settings</a>{{ button("/admin/logout", "Sign out") }}</div>
 {% endblock %}

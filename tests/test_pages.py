@@ -104,7 +104,7 @@ def test_every_parent_page_needs_the_pin(house, parent):
     stranger = house.app.test_client()
     for rule in house.app.url_map.iter_rules():
         if rule.endpoint.startswith("admin.") and rule.endpoint not in ("admin.setup", "admin.login"):
-            url = re.sub(r"<any[^>]*>", "approve", rule.rule)
+            url = re.sub(r"<any\((\w+)[^>]*>", r"\1", rule.rule)
             url = re.sub(r"<[^>]*>", "1", url)
             method = "POST" if "POST" in rule.methods else "GET"
             assert stranger.open(url, method=method).headers.get("Location") == "/admin/login", url
@@ -341,13 +341,13 @@ def test_choices_are_changed_removed_and_copied(house, parent):
 
 # Setup file
 
-def test_restarting_with_a_changed_setup_keeps_history(house):
+def test_the_last_reading_of_a_changed_setup_keeps_history(house):
     house.earn(1, 5, at(9))
     changed = SETUP.replace('"Otis"', '"Oti"').replace("target = 500", "target = 300").replace("Game time", "Candy")
     (house.folder / "setup.toml").write_text(changed[:changed.index("[[children]]\nid = 3")] +
                                              changed[changed.index("[goal]"):], encoding="utf-8")
     house.now = at(12)
-    house.restart()
+    house.restart(reread=True)
     assert [r["name"] for r in house.db.execute("SELECT name FROM children WHERE active = 1")] == ["Oti", "Wren"]
     assert [r["title"] for r in house.db.execute("SELECT title FROM rewards WHERE active = 1")] == ["Candy"]
     assert (house.balance(1), rules.running_goals(house.db, at(12))[0]["target"], house.goal(at(12))) == (5, 300, 5)
@@ -357,7 +357,7 @@ def test_restarting_with_a_changed_setup_keeps_history(house):
 def test_a_new_week_day_does_not_change_goals_that_ended(house):
     house.now = at(8, day=date(2027, 1, 6))
     (house.folder / "setup.toml").write_text(SETUP.replace("target = 500", "target = 300"), encoding="utf-8")
-    house.restart()
+    house.restart(reread=True)
     assert [r["target"] for r in house.db.execute("SELECT target FROM family_goals ORDER BY starts_on")] == [500, 300]
 
 
@@ -388,7 +388,7 @@ def test_goals_can_be_added_changed_and_removed_without_losing_stars(house):
     ):
         (house.folder / "setup.toml").write_text(one + goals, encoding="utf-8")
         house.now = at(12)
-        house.restart()
+        house.restart(reread=True)
         assert [(g["title"], g["target"], rules.goal_progress(house.db, g))
                 for g in rules.running_goals(house.db, at(12))] == expected
     assert house.scalar("SELECT COUNT(*) FROM family_goals") == 2
@@ -399,10 +399,10 @@ def test_goals_can_be_added_changed_and_removed_without_losing_stars(house):
 def test_a_restart_after_the_weekly_reset_keeps_a_longer_goal(house):
     setup = SETUP.replace('[goal]\ntitle = "Movie trip"\ntarget = 500\n', "") + GOALS
     (house.folder / "setup.toml").write_text(setup, encoding="utf-8")
-    house.restart()
+    house.restart(reread=True)
     house.earn(1, 40, at(9))
     house.now = at(8, day=date(2027, 1, 2))  # Saturday, a new goal week
-    house.restart()
+    house.restart(reread=True)
     assert [(g["title"], rules.goal_progress(house.db, g)) for g in rules.running_goals(house.db, house.now)] == \
         [("Movie trip", 0), ("Camping", 40)]
     assert house.balance(1) == 40

@@ -1,12 +1,16 @@
-"""Reads, checks and saves the job and routine forms."""
+"""Reads, checks and saves the parent forms."""
 
+import json
 from datetime import date, datetime, time, timedelta
+from zoneinfo import available_timezones
 
-from ..db import write
-from .rules import DAY_TYPES, from_utc, to_utc
+from ..db import get_setting, write
+from . import avatar, theme
+from .rules import DAY_TYPES, from_utc, to_utc, week_start
 from .scoring import Routine, Task
 
 MAX_STARS = 1000
+MAX_GOAL = 100000
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 SPARE_ROWS = 4  # empty rows after the steps of a routine or the choices of a job
 
@@ -41,12 +45,24 @@ class Form:
             self.errors.append(f"{label} is empty.")
         return value
 
-    def stars(self, text, label) -> int:
+    def stars(self, text, label, least=0, most=MAX_STARS) -> int:
         text = (text or "").strip() or "0"
-        if text.isascii() and text.isdigit() and int(text) <= MAX_STARS:
+        if text.isascii() and text.isdigit() and least <= int(text) <= most:
             return int(text)
-        self.errors.append(f"{label} must be a whole number from 0 to {MAX_STARS}.")
-        return 0
+        self.errors.append(f"{label} must be a whole number from {least} to {most}.")
+        return least
+
+    def date(self, data, name, label) -> str | None:
+        try:
+            return date.fromisoformat(data.get(name, "")).isoformat()
+        except ValueError:
+            self.errors.append(f"Choose {label}.")
+            return None
+
+    @staticmethod
+    def picked_icon(data) -> str:
+        """From the icon picker: an emoji the parent typed counts before a picture."""
+        return (data.get("icon_other", "").strip() or data.get("icon", "").strip())[:16]
 
     def clock(self, data, name) -> str | None:
         text = data.get(name, "").strip()
@@ -241,9 +257,11 @@ class RoutineForm(Form):
             db.execute("DELETE FROM routine_days WHERE routine_id = ?", (routine_id,))
             db.executemany("INSERT INTO routine_days (routine_id, weekday) VALUES (?, ?)",
                            [(routine_id, d) for d in v["days"]])
-            db.execute("DELETE FROM routine_children WHERE routine_id = ?", (routine_id,))
+            # A child who is off the board keeps their routines, for when they come back.
+            db.execute("DELETE FROM routine_children WHERE routine_id = ? "
+                       "AND child_id IN (SELECT id FROM children WHERE active = 1)", (routine_id,))
             db.executemany("INSERT INTO routine_children (routine_id, child_id) "
-                           "SELECT ?, id FROM children WHERE id = ?", [(routine_id, c) for c in v["children"]])
+                           "SELECT ?, id FROM children WHERE id = ? AND active = 1", [(routine_id, c) for c in v["children"]])
             self.save_rows(db, "routine_steps", "routine_id", routine_id, v["steps"])
 
 
@@ -351,3 +369,183 @@ class BadgeForm(Form):
                                                  (*values, r["id"])).rowcount:
                     db.execute("INSERT INTO badges (name, icon, threshold, category) "
                                "VALUES (?, ?, ?, 'badge-' || lower(hex(randomblob(4))))", values)
+
+
+class RewardForm(Form):
+    @classmethod
+    def blank(cls):
+        return cls({"title": "", "icon": "", "cost": 10, "big_goal": 0, "active": 1})
+
+    @classmethod
+    def load(cls, reward):
+        return cls(dict(reward, icon=reward["icon"] or ""))
+
+    @classmethod
+    def read(cls, db, data, reward=None):
+        form = cls({})
+        form.values = {"title": form.text(data, "title", "The name", 60), "icon": cls.picked_icon(data),
+                       "cost": form.stars(data.get("cost"), "The price", 1), "big_goal": int("big_goal" in data),
+                       "active": int("active" in data or reward is None)}
+        same = db.execute("SELECT * FROM rewards WHERE title = ? AND id IS NOT ?",
+                          (form.values["title"], reward and reward["id"])).fetchone()
+        if same:
+            form.errors.append("There is already a reward with that name." if same["active"] else
+                               "There is already a reward with that name. It is switched off: open it to put it back.")
+        return form
+
+    def save(self, db, reward_id: int | None) -> None:
+        row = self.values | {"icon": self.values["icon"] or None, "id": reward_id}
+        with write(db):
+            if reward_id is None:
+                db.execute("INSERT INTO rewards (title, icon, cost, big_goal, sort) SELECT :title, :icon, :cost, :big_goal, "
+                           "COALESCE(MAX(sort), -1) + 1 FROM rewards", row)
+            else:
+                db.execute("UPDATE rewards SET title = :title, icon = :icon, cost = :cost, big_goal = :big_goal, "
+                           "active = :active WHERE id = :id", row)
+
+
+class GoalForm(Form):
+    """A weekly goal is edited in its current week. Weeks that have ended keep the target they had."""
+
+    SPARE_TIERS = 2
+
+    @classmethod
+    def blank(cls, today: date):
+        return cls({"title": "", "icon": "", "target": 300, "weekly": True, "starts_on": today.isoformat(), "ends_on": "",
+                    "active": 1, "tiers": cls._padded([])})
+
+    @classmethod
+    def load(cls, goal):
+        return cls(dict(goal, icon=goal["icon"] or "", weekly=bool(goal["repeats_weekly"]), tiers=cls._padded(
+            [{"id": "", "title": t["title"], "icon": t["icon"] or "", "points": t["target"]} for t in json.loads(goal["tiers"])])))
+
+    @classmethod
+    def _padded(cls, tiers):
+        return tiers + [{"id": "", "title": "", "icon": "", "points": ""}] * cls.SPARE_TIERS
+
+    @classmethod
+    def read(cls, data, today: date, goal=None):
+        form = cls({})
+        weekly = data.get("when") != "dates"
+        tiers = [{"id": "", "title": title.strip()[:60], "icon": icon.strip()[:16],
+                  "points": form.stars(points, f"The stars for {title.strip()[:60]}", 1, MAX_GOAL)}
+                 for title, icon, points in zip(*(data.getlist(f"tier_{column}") for column in ("title", "icon", "points")))
+                 if title.strip()]
+        tiers.sort(key=lambda t: t["points"])
+        form.values = v = {
+            "title": form.text(data, "title", "The name", 60), "icon": cls.picked_icon(data),
+            "target": form.stars(data.get("target"), "The stars to reach", 1, MAX_GOAL), "weekly": weekly,
+            "starts_on": data.get("starts_on", "") if weekly else form.date(data, "starts_on", "a first day"),
+            "ends_on": data.get("ends_on", "") if weekly else form.date(data, "ends_on", "a last day"),
+            "active": int("active" in data or goal is None), "tiers": cls._padded(tiers),
+        }
+        if not form.errors:
+            if any(low == high["points"] for low, high in zip([v["target"], *(t["points"] for t in tiers)], tiers)) \
+                    or tiers and tiers[0]["points"] < v["target"]:
+                form.errors.append("Each extra needs more stars than the goal, and not the same number as another.")
+            if not weekly and v["ends_on"] < v["starts_on"]:
+                form.errors.append("The last day is before the first day.")
+            elif not weekly and v["ends_on"] < today.isoformat():
+                form.errors.append("The last day has already passed.")
+        return form
+
+    def save(self, db, goal_id: int | None, now) -> None:
+        v = self.values
+        with write(db):
+            starts, ends = v["starts_on"], v["ends_on"]
+            if v["weekly"]:
+                week = week_start(now.date(), int(get_setting(db, "week_start", "5")))
+                starts, ends = week.isoformat(), (week + timedelta(days=6)).isoformat()
+            tiers = [{"title": t["title"], "icon": t["icon"] or None, "target": t["points"]} for t in v["tiers"] if t["title"]]
+            row = {"title": v["title"], "icon": v["icon"] or None, "target": v["target"], "tiers": json.dumps(tiers),
+                   "starts_on": starts, "ends_on": ends, "repeats_weekly": int(v["weekly"]), "active": v["active"]}
+            if goal_id is None:
+                db.execute(f"INSERT INTO family_goals ({', '.join(row)}) VALUES ({', '.join(':' + c for c in row)})", row)
+            else:
+                db.execute(f"UPDATE family_goals SET {', '.join(f'{c} = :{c}' for c in row)} WHERE id = :id",
+                           row | {"id": goal_id})
+
+
+class HouseForm(Form):
+    """What the start page and the settings page share."""
+
+    def timezone(self, data) -> str:
+        name = data.get("timezone", "").strip()[:60]
+        if name not in available_timezones():
+            self.errors.append("Choose a time zone from the list, such as Europe/London.")
+        return name
+
+
+class StartForm(HouseForm):
+    ROWS = 6
+
+    @classmethod
+    def blank(cls):
+        return cls({"family_name": "", "timezone": "", "children": cls._padded([])})
+
+    @classmethod
+    def _padded(cls, children):
+        return (children + [{"name": "", "color": c} for c in avatar.COLORS])[:cls.ROWS]
+
+    @classmethod
+    def read(cls, data):
+        form = cls({})
+        children = [{"name": name.strip()[:30], "color": color if color in avatar.COLORS else avatar.COLORS[0]}
+                    for name, color in zip(data.getlist("child_name"), data.getlist("child_color")) if name.strip()][:cls.ROWS]
+        form.values = {"family_name": form.text(data, "family_name", "The name on the board", 40),
+                       "timezone": form.timezone(data), "children": cls._padded(children)}
+        if not children:
+            form.errors.append("Add at least one child.")
+        return form
+
+    @property
+    def children(self) -> list[dict]:
+        return [c for c in self.values["children"] if c["name"]]
+
+
+class SettingsForm(HouseForm):
+    SPARE_PRESETS = 3
+
+    @classmethod
+    def load(cls, db):
+        return cls({"family_name": get_setting(db, "family_name", ""), "timezone": get_setting(db, "timezone", "UTC"),
+                    "week_start": int(get_setting(db, "week_start", "5")), "look": theme.settings(db),
+                    "presets": json.loads(get_setting(db, "award_presets", "[]"))})
+
+    @classmethod
+    def read(cls, data):
+        form = cls({})
+        season, first = data.get("season"), data.get("week_start", "")
+        look = {"season": season if season in ("off", *theme.SEASONS) else "auto",
+                "hemisphere": "south" if data.get("hemisphere") == "south" else "north",
+                "live_weather": "live_weather" in data,
+                "latitude": form._place(data, "latitude", 90), "longitude": form._place(data, "longitude", 180)}
+        if look["live_weather"] and None in (look["latitude"], look["longitude"]) and not form.errors:
+            form.errors.append("Live weather needs a latitude and a longitude.")
+        presets = []
+        for label, stars in zip(data.getlist("preset_label"), data.getlist("preset_stars")):
+            if label := label.strip()[:60]:
+                try:
+                    delta = int(stars)
+                except ValueError:
+                    delta = 0
+                if not 0 < abs(delta) <= MAX_STARS:
+                    form.errors.append(f"{label}: choose how many stars, with a minus sign to take them away.")
+                presets.append({"label": label, "delta": delta})
+        form.values = {"family_name": form.text(data, "family_name", "The name on the board", 40),
+                       "timezone": form.timezone(data), "week_start": int(first) if first in list("0123456") else 5,
+                       "look": look, "presets": presets}
+        return form
+
+    def _place(self, data, name, limit) -> float | None:
+        text = data.get(name, "").strip()
+        if not text:
+            return None
+        try:
+            value = float(text)
+        except ValueError:
+            value = limit + 1
+        if not abs(value) <= limit:  # also refuses nan
+            self.errors.append(f"The {name} must be a number between -{limit} and {limit}.")
+            return None
+        return value

@@ -1,12 +1,13 @@
-# Copy this file to data/setup.toml, edit it, and restart the app.
-# It is read once at every start. Jobs and routines are edited in the parent pages, not here.
+# Optional. You can set everything up in the browser instead.
+# To start from this file, copy it to data/setup.toml and edit it before the first start. It is read once: after that,
+# changes are made on the parent pages, and changes to the file do nothing.
 # The family below is invented.
 
 family_name = "Maple House"
 timezone = "America/New_York"     # a name from the tz database
 week_start = "saturday"           # weekly goals and "this week" run from this day and reset at midnight before it
 
-# Keep a child's id the same forever: it ties them to their stars. The name can change.
+# Every child needs an id of their own.
 # color is one of: blue, teal, green, yellow, orange, red, pink, purple. Once you make the child's figure on
 # the parent pages, the favorite color picked there is used instead.
 [[children]]
@@ -55,7 +56,6 @@ target = 400
 # starts = 2027-05-01
 # ends = 2027-05-31
 
-# Rewards are matched by title. One that is removed from this file leaves the shop.
 [[rewards]]
 title = "15 min of games"
 icon = "🎮"

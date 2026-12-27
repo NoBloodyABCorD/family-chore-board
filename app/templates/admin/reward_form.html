@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% set v = form.values %}
+{% block title %}{{ v.title or "New reward" }}{% endblock %}
+{% block main %}
+<h1>{{ reward.title if reward else "New reward" }}</h1>
+{{ f.errors(form) }}
+<form method="post" class="panel">
+  <div class="row">
+    <label class="wide">Name<input name="title" value="{{ v.title }}" maxlength="60" required></label>
+    <label class="small">Stars<input type="number" name="cost" min="1" max="1000" value="{{ v.cost }}" required></label>
+  </div>
+  {% if reward %}<p class="hint">A new price counts from now on. A child who has already asked pays the old one.</p>{% endif %}
+  {{ f.icon_picker(v.icon) }}
+  <label class="check"><input type="checkbox" name="big_goal"{% if v.big_goal %} checked{% endif %}> Mark it as a big goal to save for</label>
+  {% if reward %}<label class="check"><input type="checkbox" name="active"{% if v.active %} checked{% endif %}> In the shop</label>{% endif %}
+  <div class="actions"><button class="go">Save</button><a class="button" href="/admin/rewards">Cancel</a></div>
+</form>
+{% endblock %}

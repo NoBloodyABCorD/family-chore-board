@@ -13,7 +13,7 @@ PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
 PRAGMA user_version = 5;
 
 CREATE TABLE children (
-  id     INTEGER PRIMARY KEY,                   -- chosen in setup.toml, so a child can be renamed
+  id     INTEGER PRIMARY KEY,                   -- never reused: a child taken off the board keeps their row
   name   TEXT NOT NULL,
   color  TEXT NOT NULL DEFAULT 'blue',         -- the favourite colour, a palette name from board.css
   avatar TEXT,                                 -- JSON, the parts in services/avatar.py; NULL = not made yet
@@ -194,7 +194,7 @@ CREATE INDEX ledger_child_day ON ledger(child_id, on_date);
 
 CREATE TABLE rewards (
   id          INTEGER PRIMARY KEY,
-  title       TEXT NOT NULL UNIQUE,                 -- setup.toml matches on title
+  title       TEXT NOT NULL UNIQUE,                 -- setup.toml matched on it
   icon        TEXT,
   cost        INTEGER NOT NULL CHECK (cost > 0),
   description TEXT,
@@ -271,4 +271,5 @@ CREATE TABLE perks_given (
 
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
 -- family_name, timezone, week_start (0-6, default 5 = Saturday), pin_hash, currency_name,
--- award_presets (JSON list of {label, delta}), swept_until (UTC timestamp), secret_key
+-- award_presets (JSON list of {label, delta}), look (JSON, see services/theme.py), weather_look,
+-- swept_until (UTC timestamp), secret_key, setup_read (1 once setup.toml or the start page has been used)

@@ -16,6 +16,7 @@
   <a href="/admin/tasks"{% if here.startswith('/admin/tasks') %} aria-current="page"{% endif %}>Jobs</a>
   <a href="/admin/routines"{% if here.startswith('/admin/routines') %} aria-current="page"{% endif %}>Routines</a>
   <a href="/admin/children"{% if here.startswith('/admin/children') %} aria-current="page"{% endif %}>Children</a>
+  <a href="/admin/rewards"{% if here.startswith(('/admin/rewards', '/admin/goals')) %} aria-current="page"{% endif %}>Rewards</a>
   <a href="/admin/ledger"{% if here.startswith('/admin/ledger') %} aria-current="page"{% endif %}>History</a>
 </nav>
 {% endblock %}

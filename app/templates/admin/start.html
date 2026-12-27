@@ -1,0 +1,26 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% set v = form.values %}
+{% block title %}Set up the board{% endblock %}
+{% block nav %}{% endblock %}
+{% block main %}
+<h1>Set up your board</h1>
+<p>You can change all of this later.</p>
+{{ f.errors(form) }}
+<form method="post" class="panel">
+  <label>Name on the board<input name="family_name" value="{{ v.family_name }}" maxlength="40" placeholder="Maple House" autocomplete="off" required></label>
+  {{ f.timezone(v.timezone, zones) }}
+  <fieldset><legend>Children, in the order you want them</legend>
+    {% for c in v.children %}
+    <div class="steprow short tint {{ c.color }}">
+      <input name="child_name" value="{{ c.name }}" maxlength="30" autocomplete="off" placeholder="{{ 'name' if loop.first else 'another name' }}" aria-label="Child {{ loop.index }}"{% if loop.first %} required{% endif %}>
+      <select name="child_color" aria-label="Color of child {{ loop.index }}">
+        {% for color in colors %}<option{% if color == c.color %} selected{% endif %}>{{ color }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endfor %}
+  </fieldset>
+  <div class="actions"><button class="go">Save</button></div>
+</form>
+<script src="/static/js/start.js?v={{ build }}"></script>
+{% endblock %}

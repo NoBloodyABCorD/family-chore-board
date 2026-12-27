@@ -69,11 +69,11 @@ def test_a_figure_is_tried_out_then_saved_and_shown(house, parent):
     assert "/avatar/face/red-tan-bun" in text(parent.get("/admin/tasks"))
 
 
-def test_the_picked_color_outlives_a_restart_but_setup_colors_the_rest(house, parent):
+def test_the_picked_color_outlives_the_setup_file_but_it_colors_the_rest(house, parent):
     parent.post("/admin/children/2", data=WREN)
     (house.folder / "setup.toml").write_text(SETUP.replace('"pink"', '"green"').replace(
         'name = "Otis"', 'name = "Otis"\ncolor = "teal"'), encoding="utf-8")
-    house.restart()
+    house.restart(reread=True)
     assert [r["color"] for r in house.db.execute("SELECT color FROM children ORDER BY id")] == ["teal", "red", "blue"]
 
 

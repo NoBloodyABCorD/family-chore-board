@@ -45,7 +45,10 @@ class House:
         self.folder, self.now = folder, now
         self.app = create_app({"DATA_DIR": folder, "UTCNOW": lambda: self.now.astimezone(UTC), "TESTING": True})
 
-    def restart(self):
+    def restart(self, reread=False):
+        """reread: as an install from before setup.toml was read only once."""
+        if reread:
+            self.db.execute("DELETE FROM settings WHERE key = 'setup_read'")
         self.app = create_app({"DATA_DIR": self.folder, "UTCNOW": lambda: self.now.astimezone(UTC)})
 
     def task(self, child=1, points=10, days=range(7), created=None, **columns):
