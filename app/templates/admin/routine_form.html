@@ -14,7 +14,7 @@
     <label>Bonus if all done quickly<input type="number" name="quick_bonus" min="0" max="1000" value="{{ v.quick_bonus }}"></label>
     <label>Quick means before<input type="time" name="quick_until" value="{{ v.quick_until or '' }}"></label>
   </div>
-  <label>Closes at<input type="time" name="due_time" value="{{ v.due_time or '' }}"></label>
+  <label>Expires at (empty: end of day)<input type="time" name="due_time" value="{{ v.due_time or '' }}"></label>
   <p class="hint">For other times on school days than on home days, make a copy and give each its kind of day. Without a closing time, it stays open until midnight. An unfinished routine never costs stars.</p>
   <fieldset><legend>Steps</legend>
     <p class="hint">Change the numbers on the left to reorder. Empty a name to remove a step. Save to get more rows.</p>

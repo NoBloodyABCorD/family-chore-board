@@ -1,11 +1,12 @@
 """Reads the database into what the board templates show. Changes nothing."""
 
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from ..db import get_setting
 from . import rules
 
+LINGER = timedelta(seconds=60)  # a finished or expired tile stays this long, then fades from the board
 DAY_ICONS = {"school": "🎒", "daycare": "🐻", "home": "🏠"}
 
 
@@ -16,6 +17,11 @@ def clock(when) -> tuple[str, str]:
 
 def label(when) -> str:
     return " ".join(clock(when))
+
+
+def _local(text: str, now: datetime) -> datetime:
+    """A stored timestamp as naive local time."""
+    return rules.from_utc(text, now).replace(tzinfo=None)
 
 
 def day_label(on: date) -> str:
@@ -43,10 +49,14 @@ def kids(db, now) -> list[dict]:
         # In the order of the day: routines due by noon, then jobs, then the other routines.
         early = [r for r in routines if r["early"]]
         late = [r for r in routines if not r["early"]]
+        tiles = early + mine + late
+        for tile in tiles:  # seconds left on the board; None while there is still something to do or to wait for
+            tile["leaves"] = tile["ended"] and max(0, round((tile["ended"] + LINGER - now.replace(tzinfo=None)).total_seconds()))
         result.append({"id": child["id"], "name": child["name"], "color": child["color"], "avatar": child["avatar"],
                        "day": day_tag(db, child["id"], now.date()),
                        "balance": rules.balance(db, child["id"]), "week": rules.week_stars(db, child["id"], now),
-                       "tiles": early + mine + late})
+                       "tiles": tiles, "shown": [t for t in tiles if t["leaves"] != 0],
+                       "past": [t for t in tiles if t["leaves"] == 0]})
     return result
 
 
@@ -84,7 +94,7 @@ def task_tile(db, row, now) -> dict:
     quick = task.is_quick(today, when)
     tile = {
         "id": row["id"], "title": row["title"], "icon": row["icon"] or "⭐", "routine": False,
-        "state": "open", "quick": quick, "at": None, "note": None,
+        "state": "open", "quick": quick, "at": None, "note": None, "ended": None,
         "value": task.value_at(today, when), "later_value": task.points,
         "quick_until": clock(task.quick_until)[0] if quick else None,
         "due": label(task.due) if task.due and not rules.is_skip_day(db, today) else None,
@@ -99,6 +109,8 @@ def task_tile(db, row, now) -> dict:
                      "WHERE c.task_id = ? AND c.on_date = ? AND c.status <> 'rejected'", (row["id"], on)).fetchone()
     if tap:  # the value froze at the tap
         waiting = tap["status"] == "pending"
+        if not waiting:
+            tile["ended"] = _local(tap["decided_at"] or tap["created_at"], now)
         tile.update(state="pending" if waiting else "done", quick=False, value=tap["value"], choice=tap["choice"],
                     at=label(rules.from_utc(tap["created_at"], now)),
                     pick=tile["pick"] and waiting and when < rules.closes_at(db, task, today))
@@ -106,7 +118,9 @@ def task_tile(db, row, now) -> dict:
             choice["chosen"] = choice["id"] == tap["option_id"]
         return tile
     miss = db.execute(
-        "SELECT m.*, (SELECT delta FROM ledger WHERE ref_type = 'miss' AND ref_id = m.id AND delta < 0) AS taken "
+        "SELECT m.*, (SELECT delta FROM ledger WHERE ref_type = 'miss' AND ref_id = m.id AND delta < 0) AS taken, "
+        "EXISTS (SELECT 1 FROM completions c WHERE c.task_id = m.task_id AND c.on_date = m.on_date "
+        "        AND c.status = 'rejected' AND c.decided_at = m.missed_at) AS sent_back "
         "FROM misses m WHERE task_id = ? AND on_date = ?", (row["id"], on)).fetchone()
     if miss and miss["forgiven_at"]:
         tile.update(state="closed", quick=False, value=None, note="Closed. No stars lost")
@@ -116,6 +130,9 @@ def task_tile(db, row, now) -> dict:
     elif miss or when >= rules.closes_at(db, task, today):
         tile.update(state="missed", quick=False, value=miss["taken"] if miss else None,
                     at=label(task.due) if task.due else "midnight")
+    if tile["state"] != "open":  # a miss is written down one GRACE after the deadline, or when a parent sends a late tap back
+        tile["ended"] = (_local(miss["missed_at"], now) - (timedelta(0) if miss["sent_back"] else rules.GRACE)
+                         if miss else rules.closes_at(db, task, today))
     tile["pick"] = tile["pick"] and tile["state"] == "open"
     return tile
 
@@ -132,6 +149,7 @@ def routine_tile(db, row, child_id, now) -> dict:
         "SELECT 1 FROM ledger WHERE ref_type = 'routine' AND ref_id = ? AND child_id = ? AND on_date = ?",
         (row["id"], child_id, on)).fetchone() is not None
     finished = bool(steps) and all(s["done"] for s in steps)
+    last_tap = _local(max(s["tapped_at"] for s in steps), now) if finished else None
     closed = not finished and when >= rules.closes_at(db, routine, today)
     quick = not finished and not closed and routine.is_quick(today, when)
     counted = [s for s in steps if s["done"] or not closed]
@@ -140,7 +158,8 @@ def routine_tile(db, row, child_id, now) -> dict:
         "id": row["id"], "title": row["title"], "icon": row["icon"] or "⭐", "routine": True,
         "steps": steps, "done_count": sum(s["done"] for s in steps),
         "state": "done" if finished else "closed" if closed else "open",
-        "at": label(rules.from_utc(max(s["tapped_at"] for s in steps), now)) if finished else None,
+        "at": label(last_tap) if finished else None,
+        "ended": last_tap or (rules.closes_at(db, routine, today) if closed else None),
         "quick": quick, "bonus_won": bonus_won, "quick_bonus": routine.quick_bonus,
         "quick_until": label(routine.quick_until) if routine.quick_until else None,
         "value": sum(s["points"] for s in counted) + (routine.quick_bonus if bonus_won or quick else 0),

@@ -34,7 +34,8 @@ def live(db, now) -> tuple[str, str]:
     inner = render_template("_live.html", friends=figures.in_scene(view["kids"], look),
                             faces=figures.over_title(view["kids"]), **view)
     version = hashlib.sha256(inner.encode()).hexdigest()[:16]
-    return render_template("_live_wrap.html", inner=inner, version=version, look=look), version
+    leaving = [t["leaves"] for k in view["kids"] for t in k["shown"] if t["leaves"]]
+    return render_template("_live_wrap.html", inner=inner, version=version, look=look, next_leaves=min(leaving, default=None)), version
 
 
 def full_page(db, now, sheet=None):
@@ -105,6 +106,14 @@ def choices(task_id):
                       if not t["routine"] and t["id"] == task_id and t["pick"]), (None, None))
     return sheet_or_page(db, now, {"kind": "choices", "kid": kid, "job": tile, "on": now.date().isoformat()}
                          if tile else abort(404))
+
+
+@bp.get("/finished/<int:child_id>")
+def finished(child_id):
+    """What has faded from the board today: done, missed or closed."""
+    db, now = current()
+    kid = next((k for k in board_view.kids(db, now) if k["id"] == child_id and k["past"]), None) or abort(404)
+    return sheet_or_page(db, now, {"kind": "finished", "kid": kid})
 
 
 def routine_sheet(db, now, routine_id, child_id):

@@ -61,6 +61,19 @@ def test_step_sheet_tells_the_board_to_refresh(house, client):
     assert response.headers["HX-Trigger"] == "board-changed"
 
 
+def test_finished_jobs_are_one_tap_away(house, client):
+    assert client.get("/finished/1").status_code == 404
+    house.earn(1, 20, at(16))
+    house.earn(1, 5, at(17))
+    page = text(client.get("/"))
+    assert page.count("done at") == 1 and "1 done" in page
+    assert "load delay:61s" in page  # the board loads again when the newest one has faded
+    assert "done at 4:00 pm" in text(client.get("/finished/1", headers=HTMX))
+    house.now = at(17, 2)
+    page = text(client.get("/"))
+    assert "done at" not in page and "All done for today!" in page and "load delay" not in page
+
+
 def test_reward_request_reaches_the_parents(house, client):
     house.earn(1, 20, at(9))
     assert text(client.get("/reward/1/who")).count("disabled") == 2

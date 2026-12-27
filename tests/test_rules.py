@@ -483,3 +483,50 @@ def test_tiers_are_reached_one_after_the_other(house):
         goal = board_view.board(house.db, at(10))["goals"][0]
         assert (goal["earned"], goal["target"]) == (after, 40)
         assert (goal["next"] and (goal["next"]["title"], goal["next"]["to_go"])) == (next_title and (next_title, to_go))
+
+
+# What fades from the board
+
+def on_board(house, now, child=1):
+    """Titles on the board, and those behind the line at the bottom."""
+    rules.sweep(house.db, now)
+    kid = board_view.kids(house.db, now)[child - 1]
+    return [t["title"] for t in kid["shown"]], [t["title"] for t in kid["past"]]
+
+
+def test_a_waiting_job_stays_and_an_approved_one_leaves_after_a_minute(house):
+    tap = rules.tap_task(house.db, house.task(1, title="Dishes", due_time="17:00"), DAY, at(16))
+    assert on_board(house, at(18)) == (["Dishes"], [])
+    rules.approve(house.db, tap, at(18))
+    assert on_board(house, at(18, 0, second=59)) == (["Dishes"], [])
+    assert on_board(house, at(18, 1)) == ([], ["Dishes"])
+
+
+def test_an_expired_job_leaves_once_and_does_not_come_back(house):
+    house.task(1, title="Dishes", due_time="17:00")
+    assert on_board(house, at(17, 0, second=30)) == (["Dishes"], [])
+    for now in (at(17, 1), at(17, 1, second=25), at(17, 2)):
+        assert on_board(house, now) == ([], ["Dishes"])
+
+
+def test_a_late_job_sent_back_is_seen_as_missed_before_it_leaves(house):
+    tap = rules.tap_task(house.db, house.task(1, title="Dishes", due_time="17:00"), DAY, at(16))
+    rules.reject(house.db, tap, at(18))
+    assert on_board(house, at(18, 0, second=30)) == (["Dishes"], [])
+    assert on_board(house, at(18, 1)) == ([], ["Dishes"])
+
+
+def test_a_finished_or_closed_routine_leaves(house):
+    _, steps = house.bedtime(due_time="21:00")
+    for step in steps:
+        rules.tap_step(house.db, step, 1, DAY, at(20))
+    assert on_board(house, at(20, 2)) == ([], ["Bedtime"])
+    assert on_board(house, at(20, 2), child=2) == (["Bedtime"], [])
+    assert on_board(house, at(21, 1), child=2) == ([], ["Bedtime"])
+
+
+def test_a_miss_forgiven_by_a_day_off_stays_away(house):
+    house.task(1, title="Dishes", due_time="17:00")
+    on_board(house, at(17, 5))
+    rules.add_skip_day(house.db, DAY, "", at(18))
+    assert on_board(house, at(18, 1)) == ([], ["Dishes"])

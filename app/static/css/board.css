@@ -155,6 +155,15 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
 .tile.closed .tic{background:#e6e1d3}
 .tile.closed .tn,.tile.closed .tv{color:var(--dim)}
 
+/* Done or expired: the tile stays for a moment, fades, and is then counted in the line below. */
+@keyframes leave{to{opacity:0; transform:scale(.94)}}
+.leaving{animation:leave 1s ease-in forwards}
+.past{display:flex; align-items:center; min-height:44px; margin:3px 0 -5px; padding:0 4px; font-size:15px}
+.past .yes{margin-right:14px; color:#1f6b42}
+.past .no{color:var(--dim)}
+.past .show{margin-left:auto; color:var(--kt)}
+.rest{padding:4px; font-size:18px; line-height:1.3}
+
 .notice{background:var(--card); border:2px solid var(--line); border-radius:22px; padding:8px 14px; font-size:16px; line-height:1.35}
 
 /* ---------- shop ---------- */

@@ -133,6 +133,9 @@ Your family's details stay in the `data` folder, which git ignores.
   picks one, and can pick another until a parent decides.
 - **A tap waits for a parent.** If the parent says no before the due time, the job opens again. After it, the job
   counts as missed.
+- **A job expires at its due time**, or at the end of the day without one.
+- **Finished and expired jobs fade from the board** after a minute. What is still to do or waiting for a parent stays.
+  The line below each child's jobs counts the others, and a tap on it shows them.
 - **A missed job costs nothing** unless you set a number on that job. A parent can forgive a miss.
 - **Balances never go below zero.** If a child has 1 star and loses 3, they have 0 and owe nothing.
 - **Routine steps pay at the tap.** Finishing every step in time adds the bonus.

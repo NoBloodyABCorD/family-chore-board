@@ -1,0 +1,19 @@
+{# What one child has finished or missed today. Expects: sheet.kid. #}
+{% from "_face.html" import face %}
+{% set kid = sheet.kid %}
+<div class="sheet-layer {{ kid.color }}">
+  <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <div class="grow">
+        <h2 id="sheet-title">{{ kid.name }}</h2>
+        <div class="sh-sub">Finished or over today</div>
+      </div>
+      {{ face(kid) }}
+      <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
+    </div>
+    <div class="tiles">
+      {% for tile in kid.past %}<div class="cell">{% include "_tile.html" %}</div>{% endfor %}
+    </div>
+  </section>
+</div>

@@ -18,8 +18,9 @@
   {% if not task or v.kind == 'oneoff' %}<label>Date{% if not task %} (for a one-time job){% endif %}<input type="date" name="due_date" value="{{ v.due_date or '' }}"></label>{% endif %}
   <div class="row">
     <label>Stars<input type="number" name="points" min="0" max="1000" value="{{ v.points }}" required></label>
-    <label>Due by<input type="time" name="due_time" value="{{ v.due_time or '' }}"></label>
+    <label>Due by (expires then)<input type="time" name="due_time" value="{{ v.due_time or '' }}"></label>
   </div>
+  <p class="hint">At its due time a job expires and fades from the board. Left empty, it expires at the end of the day. For a meal, choose the time it is over.</p>
   <div class="row">
     <label>Extra stars if quick<input type="number" name="quick_bonus" min="0" max="1000" value="{{ v.quick_bonus }}"></label>
     <label>Quick means before<input type="time" name="quick_until" value="{{ v.quick_until or '' }}"></label>
@@ -31,7 +32,7 @@
     {{ f.rows(v.options, "option", "choice") }}
   </details>
   <label>Stars lost if missed<input type="number" name="miss_penalty" min="0" max="1000" value="{{ v.miss_penalty }}"></label>
-  <p class="hint">Without a due time, a job stays open until midnight and never costs stars.</p>
+  <p class="hint">A job without a due time never costs stars.</p>
   <label class="check"><input type="checkbox" name="requires_approval"{% if v.requires_approval %} checked{% endif %}> A parent approves it before the stars count</label>
   {% if task %}<label class="check"><input type="checkbox" name="active"{% if v.active %} checked{% endif %}> Switched on</label>{% endif %}
   <div class="actions"><button class="go">Save</button><a class="button" href="/admin/tasks">Cancel</a>{% if task %}<a class="button" href="/admin/tasks/new?copy={{ task.id }}">Make a copy</a>{% endif %}</div>

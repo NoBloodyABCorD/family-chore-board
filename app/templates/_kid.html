@@ -1,4 +1,4 @@
-{# One child's band. Expects: kid. #}
+{# One child's band. Expects: kid. What is done or expired fades from it and stays behind the line at the bottom. #}
 {% from "_face.html" import face %}
 <section class="kid {{ kid.color }}" id="kid-{{ kid.id }}">
   <div class="khead">
@@ -10,6 +10,15 @@
     <div class="bank"><b>{{ stars(kid.balance) }}</b><span>to spend</span></div>
   </div>
   <div class="tiles">
-    {% for tile in kid.tiles %}<div class="cell">{% include "_tile.html" %}</div>{% endfor %}
+    {% for tile in kid.shown %}<div class="cell{% if tile.leaves %} leaving" style="animation-delay:{{ tile.leaves - 1 }}s{% endif %}">{% include "_tile.html" %}</div>{% endfor %}
   </div>
+  {% if kid.past %}
+  {% set done = kid.past|selectattr('state', 'equalto', 'done')|list|length %}
+  {% set over = kid.past|length - done %}
+  {% if not kid.shown %}<p class="rest">{% if over %}Nothing left for today.{% else %}All done for today! {{ icon('🎉') }}{% endif %}</p>{% endif %}
+  <a class="past" href="/finished/{{ kid.id }}" hx-get="/finished/{{ kid.id }}" hx-target="#sheet">
+    {%- if done %}<span class="yes">{{ icon('tick') }} {{ done }} done</span>{% endif %}
+    {%- if over %}<span class="no">{{ icon('cross') }} {{ over }} not done</span>{% endif -%}
+    <span class="show">Show {{ icon('chevron') }}</span></a>
+  {% endif %}
 </section>
