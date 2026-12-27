@@ -2,7 +2,7 @@
 
 # ⭐ Chore Board
 
-**A self-hosted chore and reward board for families: children update progress on public page, parents approve from admin login**
+**A self-hosted chore and reward board for families: children update their progress on a shared page, parents approve from an admin login.**
 
 Use it on any phone, tablet or computer. Hang one on the wall if you like, but you do not have to.<br>
 Stars add up to rewards and to goals the whole family shares.
