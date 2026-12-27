@@ -209,9 +209,19 @@ clothes. Until a figure is made, the board shows the first letter of the name an
 <details>
 <summary><b>Hero pages, quests and badges</b></summary>
 
-A tap on a child's face or name opens their hero page. Every star ever earned counts toward a level, and levels bring gear:
-a cape, a shield, an owl and more. Spending stars, missing a job or losing stars never lowers a level. The page also shows
-the child's week and their badges, which go from bronze to silver, gold and rainbow.
+A tap on a child's face or name opens their hero page. Every star ever earned counts toward a level, and spending stars,
+missing a job or losing stars never lowers one. The page also shows the child's week and their badges, which go from bronze
+to silver, gold and rainbow. Levels are shown on this page only, so the board does not compare children.
+
+- **Gear** such as a cape or a shield comes with levels and wears out. A day with 10 stars gives two hearts, any other day
+  takes one, and below three of seven hearts the newest gear falls asleep until the next good days. Days off, sick days and
+  days without jobs take nothing.
+- **Pets and places** come with higher levels and stay.
+- **Themes**: each child picks one, a knight's land or a neon city.
+- **Treats** are real privileges for reaching a level, such as picking dinner. They wait on the first parent page until they
+  are marked as given.
+
+Parents set the treats, the stars for a good day and sick days under **Jobs**, **Heroes**.
 
 Quests are extra jobs that any child can take from the board, and that never cost stars. Parents add them under
 **Jobs**, **Quests**, and choose which badge each one counts for.

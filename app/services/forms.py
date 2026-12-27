@@ -294,6 +294,34 @@ class QuestForm(Form):
                 db.execute(f"UPDATE tasks SET {', '.join(f'{c} = :{c}' for c in row)} WHERE id = :id", row | {"id": quest_id})
 
 
+class PerkForm(Form):
+    """What the parents give for a level. The number of a row is the level."""
+
+    @classmethod
+    def load(cls, db):
+        rows = db.execute("SELECT id, title, icon, level AS points FROM perks WHERE active = 1 ORDER BY level, id")
+        return cls({"perks": cls.padded([dict(r, icon=r["icon"] or "") for r in rows])})
+
+    @classmethod
+    def read(cls, data):
+        form = cls({})
+        rows = form.rows(data, "perk", "The level")
+        form.values = {"perks": cls.padded(rows)}
+        if any(r["points"] < 2 for r in rows) and not form.errors:
+            form.errors.append("Choose level 2 or higher. Everyone starts at level 1.")
+        return form
+
+    def save(self, db) -> None:
+        """A removed perk is switched off, so the children it was given to still see it."""
+        with write(db):
+            db.execute("UPDATE perks SET active = 0")
+            for r in (r for r in self.values["perks"] if r["title"]):
+                values = (r["title"], r["icon"] or None, r["points"])
+                if not r["id"] or not db.execute("UPDATE perks SET title = ?, icon = ?, level = ?, active = 1 WHERE id = ?",
+                                                 (*values, r["id"])).rowcount:
+                    db.execute("INSERT INTO perks (title, icon, level) VALUES (?, ?, ?)", values)
+
+
 class BadgeForm(Form):
     """All badges for quests at once. The number of a row is how many quests win the badge."""
 

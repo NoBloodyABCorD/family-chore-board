@@ -11,7 +11,7 @@ from flask import (Blueprint, abort, current_app, flash, redirect, render_templa
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..db import get_db, get_setting, set_setting, write
-from ..services import avatar, board_view, forms, rules, theme
+from ..services import avatar, board_view, forms, hero, rules, theme
 from ..services.rules import RuleError
 from . import current
 
@@ -158,7 +158,9 @@ def index():
                       f"{day(goal['ends_on'], today)}",
               "earned": rules.goal_progress(db, goal), "tiers": rules.goal_tiers(goal)}
              for goal in rules.running_goals(db, now) + rules.ended_goals(db, now)]
-    return render_template("admin/index.html", taps=taps, requests=requests, misses=misses, skip_days=skip_days,
+    perks = [dict(p, child=k) for k in kids for p in hero.perks(db, k["id"], hero.level_at(hero.stars_earned(db, k["id"])))
+             if p["state"] == "ready"]
+    return render_template("admin/index.html", taps=taps, perks=perks, requests=requests, misses=misses, skip_days=skip_days,
                            goals=goals, kids=kids, day_changes=day_changes, day_picks=day_picks(today), day_types=rules.DAY_TYPES,
                            day_icons=board_view.DAY_ICONS, presets=json.loads(get_setting(db, "award_presets", "[]")),
                            adjust=session.pop("adjust", {"errors": {}}), today=today.isoformat(),
@@ -509,6 +511,69 @@ def badges():
             flash("Saved.")
             return redirect(url_for("admin.quest_list"))
     return render_template("admin/badges.html", form=form)
+
+
+# Heroes ----------------------------------------------------------------------------------
+
+@bp.route("/tasks/heroes", methods=["GET", "POST"])
+def heroes():
+    """Posting saves the perks. Good days and rest days have their own forms."""
+    db, now = current()
+    today = now.date()
+    form = forms.PerkForm.load(db)
+    if request.method == "POST":
+        form = forms.PerkForm.read(request.form)
+        if not form.errors:
+            form.save(db)
+            flash("Saved.")
+            return redirect(url_for("admin.heroes"))
+    kids = [dict(k, level=hero.level_at(hero.stars_earned(db, k["id"])), hearts=hero.hearts(db, k["id"], today))
+            for k in board_view.children(db)]
+    rests = [dict(r, days=day_span(r["first_on"], r["last_on"], today)) for r in db.execute(
+        "SELECT r.*, k.name FROM hero_rests r JOIN children k ON k.id = r.child_id AND k.active = 1 "
+        "WHERE r.last_on >= ? ORDER BY r.first_on, r.id", ((today - timedelta(days=7)).isoformat(),))]
+    return render_template("admin/heroes.html", form=form, kids=kids, rests=rests, today=today.isoformat(), all_hearts=hero.HEARTS)
+
+
+@bp.post("/tasks/heroes/good-day")
+def good_day():
+    """A new number counts from today, so past days stay as they were."""
+    db, now = current()
+    form = forms.Form({})
+    with write(db):
+        for kid in board_view.children(db):
+            stars = form.stars(request.form.get(f"stars_{kid['id']}"), f"{kid['name']}'s number")
+            if not form.errors and stars != hero.target(db, kid["id"], now.date()):
+                db.execute("INSERT INTO hero_targets (child_id, from_on, stars) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET stars = excluded.stars",
+                           (kid["id"], now.date().isoformat(), stars))
+    flash(form.errors[0], "error") if form.errors else flash("Saved.")
+    return redirect(url_for("admin.heroes"))
+
+
+@bp.post("/tasks/heroes/rest")
+def add_hero_rest():
+    db, _ = current()
+    first = form_date("first_on")
+    last = form_date("last_on") if request.form.get("last_on") else first
+    chosen = [k["id"] for k in board_view.children(db) if k["id"] in request.form.getlist("children", type=int)]
+    if not chosen or last < first:
+        flash("Choose at least one child." if not chosen else "The last day is before the first day.", "error")
+    else:
+        db.executemany("INSERT INTO hero_rests (child_id, first_on, last_on) VALUES (?, ?, ?)",
+                       [(child, first.isoformat(), last.isoformat()) for child in chosen])
+        flash("Saved.")
+    return redirect(url_for("admin.heroes"))
+
+
+@bp.post("/tasks/heroes/rest/<int:rest_id>/remove")
+def remove_hero_rest(rest_id):
+    current()[0].execute("DELETE FROM hero_rests WHERE id = ?", (rest_id,))
+    return redirect(url_for("admin.heroes"))
+
+
+@bp.post("/perk/<int:perk_id>/<int:child_id>/given")
+def give_perk(perk_id, child_id):
+    return act(hero.give_perk, perk_id, child_id)
 
 
 # Routines ------------------------------------------------------------------------------

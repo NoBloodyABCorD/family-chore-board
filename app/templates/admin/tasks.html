@@ -1,10 +1,11 @@
 {% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
 {% from "_icons.html" import icon, stars %}
 {% from "_face.html" import face %}
 {% block title %}Jobs{% endblock %}
 {% block main %}
 <h1>Jobs</h1>
-<div class="tabs"><a href="/admin/tasks" aria-current="page">Jobs</a><a href="/admin/tasks/quests">Quests</a></div>
+{{ f.job_tabs("jobs") }}
 <p><a class="button go" href="/admin/tasks/new">Add a job</a></p>
 {% for t in tasks %}
 <a class="panel item {{ t.color }}{% if not t.active %} off{% endif %}" href="/admin/tasks/{{ t.id }}">

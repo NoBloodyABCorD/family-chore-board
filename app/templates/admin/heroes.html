@@ -1,0 +1,42 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% from "_icons.html" import icon %}
+{% from "_face.html" import face %}
+{% block title %}Heroes{% endblock %}
+{% block main %}
+<h1>Heroes</h1>
+{{ f.job_tabs("heroes") }}
+{{ f.errors(form) }}
+<h2>Treats for reaching a level</h2>
+<form method="post" class="panel">
+  <p>A real privilege, such as picking dinner. The last number is the level. When a child gets there, it waits for you on the first page until you have given it.</p>
+  {{ f.rows(form.values.perks, "perk", "treat") }}
+  {{ f.icon_list() }}
+  <p class="hint">Now:{% for k in kids %} {{ k.name }} level {{ k.level }}{{ "," if not loop.last }}{% endfor %}. A level never drops when stars are spent or lost.</p>
+  <button class="go">Save</button>
+</form>
+
+<h2>Good days keep gear going</h2>
+<form method="post" action="/admin/tasks/heroes/good-day" class="panel">
+  <p>A day with enough stars gives a hero 2 hearts, any other day takes 1. Below 3 of the {{ all_hearts }} hearts, gear wears out, the newest first. Pets, places and levels stay. Stars you take away count for the day.</p>
+  <div class="row">
+    {% for k in kids %}<label>{{ k.name }}<input type="number" name="stars_{{ k.id }}" min="0" max="1000" value="{{ k.hearts.target }}"><small>{{ k.hearts.left }} hearts now</small></label>{% endfor %}
+  </div>
+  <p class="hint">Stars for a good day. With 0, gear never wears out.</p>
+  <button>Save</button>
+</form>
+
+<h2>Sick or away</h2>
+<div class="panel">
+  <p>On these days gear does not wear out. A day off for the whole family, on the first page, counts too.</p>
+  {% for r in rests %}
+  <div class="item"><div class="what"><b>{{ r.name }}</b><small>{{ r.days }}</small></div>
+    <div class="actions"><form method="post" action="/admin/tasks/heroes/rest/{{ r.id }}/remove"><button>Remove</button></form></div></div>
+  {% endfor %}
+  <form method="post" action="/admin/tasks/heroes/rest">
+    {{ f.children(kids, []) }}
+    <div class="row"><label>From<input type="date" name="first_on" value="{{ today }}" required></label><label>to (optional)<input type="date" name="last_on"></label></div>
+    <button>Add</button>
+  </form>
+</div>
+{% endblock %}

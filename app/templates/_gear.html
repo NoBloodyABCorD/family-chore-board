@@ -1,25 +1,25 @@
-{# The hero's gear in cut paper, drawn where a figure in avatar.svg wears it. c holds the colours main, dark, soft and accent.
+{# The hero's gear, pets and places in cut paper, one macro for each theme, drawn where they are in avatar.svg. c holds the colours main, dark, soft and accent.
    gear_icon() shows one piece alone by looking at just that part of the drawing. #}
 {# The colour that goes with each favourite colour. #}
 {% set accents = {'blue': '#ffc845', 'teal': '#ff9a62', 'green': '#ffd04f', 'yellow': '#3f8ade', 'orange': '#2a9d98', 'red': '#ffcf56', 'pink': '#7f6be0', 'purple': '#ff9fc0'} %}
-{% macro gear_part(name, c) %}
-{% if name == 'cape' %}
+{% macro knight(name, c) %}
+{% if name == 'back' %}
 <path fill="{{ c.accent }}" d="M52 116Q70 108 88 116L118 206Q104 200 95 209Q82 200 70 209Q58 200 45 209Q36 200 22 206Z"/>
 <path fill="#1c2733" opacity=".14" d="M56 124L45 209Q36 200 22 206L52 116ZM84 124L95 209Q104 200 118 206L88 116Z"/>
-{% elif name == 'boots' %}
+{% elif name == 'feet' %}
 <path fill="#b9762f" d="M50 190H70V223H43Q43 211 50 209ZM70 190H90V209Q97 211 97 223H70Z"/>
 <path fill="#f6c638" d="M48 187H70.500V195H48ZM69.500 187H92V195H69.500Z"/>
 <path fill="#7a4a2a" d="M43 219H69V224H43ZM71 219H97V224H71Z"/><path stroke="#7a4a2a" stroke-width="1.500" d="M70 195V223"/>
-{% elif name == 'shield' %}
+{% elif name == 'left' %}
 <path fill="#f6c638" d="M33 126Q46 134 60 131Q62 164 33 180Q4 164 6 131Q20 134 33 126Z"/>
 <path fill="{{ c.main }}" d="M33 132Q44 138 54.500 136.500Q55 160 33 173Q11 160 11.500 136.500Q22 138 33 132Z"/>
 <path fill="#fff6d8" d="M33 139l4 8.300 9 1.200-6.600 6.200 1.700 9-8.100-4.400-8.100 4.400 1.700-9-6.600-6.200 9-1.200z"/>
-{% elif name == 'wand' %}
+{% elif name == 'right' %}
 <path stroke="#8a5a22" stroke-width="5" stroke-linecap="round" d="M109 130L123 72"/>
 <path fill="#ffd34a" d="M126 38l6.200 13.200 14.400 1.900-10.600 10 2.700 14.300-12.700-7-12.700 7 2.700-14.300-10.600-10 14.400-1.900z"/>
 <path fill="#fff1b0" d="M126 47l3.600 7.600 8.400 1.100-6.100 5.800 1.500 8.300-7.400-4z"/>
 <circle fill="{{ c.accent }}" cx="121" cy="81" r="3.500"/>
-{% elif name == 'owl' %}
+{% elif name == 'pet' %}
 <path fill="#8a5a3a" d="M-66 176Q-68 152 -58 152L-52 157H-40L-34 152Q-24 152 -26 176L-24 206Q-26 224 -46 224T-68 206Z"/>
 <path fill="#e9cfa6" d="M-46 180Q-32 184 -33 204Q-35 219 -46 219T-59 204Q-60 184 -46 180Z"/>
 <g fill="#6f452b"><path d="M-66 180Q-80 198 -66 216Q-60 200 -62 182ZM-26 180Q-12 198 -26 216Q-32 200 -30 182Z"/></g>
@@ -27,17 +27,17 @@
 <g fill="#2b2a30"><circle cx="-54" cy="172" r="4.500"/><circle cx="-38" cy="172" r="4.500"/></g>
 <path fill="#f2a52c" d="M-50 176H-42L-46 185ZM-58 221H-49V226H-58ZM-43 221H-34V226H-43Z"/>
 <path fill="none" stroke="#b98a5a" stroke-width="2" d="M-53 194l4 4 3-4 3 4 4-4M-53 204l4 4 3-4 3 4 4-4"/>
-{% elif name == 'helmet' %}
+{% elif name == 'head' %}
 <path fill="#fffdf4" d="M38 70Q14 66 10 34Q22 40 28 38Q26 28 30 22Q44 34 46 58ZM102 70Q126 66 130 34Q118 40 112 38Q114 28 110 22Q96 34 94 58Z"/>
 <path fill="none" stroke="#c9d3dc" stroke-width="2" d="M20 46Q26 58 40 62M31 36Q34 50 43 56M120 46Q114 58 100 62M109 36Q106 50 97 56"/>
 <path fill="#f6c638" d="M36 74C32 32 108 32 104 74Z"/><path fill="#ffe28a" d="M64 43Q70 41 76 43L74 70H66Z"/>
 <path fill="#c98f1b" d="M34 67Q70 57 106 67V77Q70 67 34 77Z"/><circle fill="{{ c.main }}" cx="70" cy="66" r="5"/>
-{% elif name == 'tower' %}
+{% elif name == 'home' %}
 <path fill="#c9bfae" d="M-106 96H-68V204H-106Z"/><path fill="#ddd4c4" d="M-111 84H-102V90H-96V84H-87H-78V90H-72V84H-63V102H-111Z"/>
 <path fill="{{ c.main }}" d="M-112 86L-87 44L-62 86Z"/><path stroke="#7a4a2a" stroke-width="2.500" d="M-87 46V22"/>
 <path fill="{{ c.accent }}" d="M-87 22L-66 29L-87 36Z"/>
 <path fill="#5b4a3a" d="M-93 128V120A6 7 0 0 1 -81 120V128ZM-95 204V178A8 9 0 0 1 -79 178V204Z"/>
-{% elif name == 'castle' %}
+{% elif name == 'palace' %}
 <path fill="#d8cfc0" d="M158 104H168V110H178V104H188V110H198V104H208V110H218V104H228V196H158Z"/>
 <path fill="#c9bfae" d="M144 88H172V200H144ZM216 88H244V200H216ZM180 72H206V130H180Z"/>
 <path fill="{{ c.main }}" d="M139 90L158 54L177 90ZM211 90L230 54L249 90Z"/><path fill="{{ c.accent }}" d="M174 74L193 34L212 74Z"/>
@@ -45,7 +45,7 @@
 {% elif name == 'wings' %}
 <path fill="#fffdf4" d="M62 134Q30 92 -14 88Q-12 102 -4 108Q-16 110 -18 118Q-8 128 2 128Q-6 134 -4 142Q20 154 62 146ZM78 134Q110 92 154 88Q152 102 144 108Q156 110 158 118Q148 128 138 128Q146 134 144 142Q120 154 78 146Z"/>
 <path fill="none" stroke="#a9c6e0" stroke-width="2.500" stroke-linecap="round" d="M-2 108Q26 112 48 132M4 128Q26 128 48 138M142 108Q114 112 92 132M136 128Q114 128 92 138"/>
-{% elif name == 'dragon' %}
+{% elif name == 'bigpet' %}
 <path fill="#2f8f6b" d="M212 218Q250 224 252 196Q252 188 246 186L258 180L256 196Q256 232 212 230Z"/>
 <path fill="#f2a52c" d="M206 178Q222 146 246 150Q238 158 242 166Q232 166 232 176Q222 176 214 190Z"/>
 <path fill="#46b086" d="M176 190Q180 176 196 178Q222 182 222 210Q222 226 204 226H180Q170 226 172 210Z"/>
@@ -59,9 +59,94 @@
 {% endif %}
 {% endmacro %}
 
-{% set boxes = {'cape': '12 104 116 116', 'boots': '42 178 56 56', 'shield': '1 121 64 64', 'wand': '75 34 100 100', 'owl': '-89 146 86 86',
-  'helmet': '8 -14 124 124', 'tower': '-182 18 190 190', 'castle': '118 32 152 176', 'wings': '-24 30 188 188', 'dragon': '153 124 110 110'} %}
+{% macro neon(name, c) %}
+{% if name == 'back' %}
+<path fill="#2b2558" d="M52 116Q70 108 88 116L116 207L92 201L70 208L48 201L24 207Z"/>
+<path fill="none" stroke="#3fe3f5" stroke-width="3.500" stroke-linejoin="round" d="M54 120L28 203L48 197L70 204L92 197L112 203L86 120"/>
+<path fill="none" stroke="{{ c.accent }}" stroke-width="2.500" d="M58 150L42 196M82 150L98 196"/>
+{% elif name == 'feet' %}
+<path fill="#4a4590" d="M50 188H70V218H43Q43 207 50 205ZM70 188H90V205Q97 207 97 218H70Z"/>
+<path fill="{{ c.accent }}" d="M48 185H70V192H48ZM70 185H92V192H70Z"/>
+<path fill="#3fe3f5" d="M42 216H69V221H42ZM71 216H98V221H71Z"/>
+<path fill="#ffb347" d="M46 221H52L49 229ZM58 221H64L61 229ZM76 221H82L79 229ZM88 221H94L91 229Z"/>
+<path stroke="#2b2558" stroke-width="1.500" d="M70 192V216"/>
+{% elif name == 'left' %}
+<path fill="#3fe3f5" fill-opacity=".55" stroke="#c8fbff" stroke-width="4" stroke-linejoin="round" d="M33 122L58 136.500V166.500L33 181L8 166.500V136.500Z"/>
+<path fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.800" stroke-linejoin="round" d="M33 131L50 141V162L33 172L16 162V141Z"/>
+<path fill="#fff" d="M37 135L22 154H32L28 169L45 149H35Z"/>
+{% elif name == 'right' %}
+<path stroke="#4a4590" stroke-width="6" stroke-linecap="round" d="M109 132L121 78"/><path stroke="#3fe3f5" stroke-width="2" d="M112 122L119 88"/>
+<circle cx="125" cy="58" r="17" fill="#2b2558" stroke="#3fe3f5" stroke-width="5"/>
+<path fill="#ff6fcf" d="M125 45l3.700 7.800 8.600 1.100-6.300 5.900 1.600 8.500-7.600-4.200-7.600 4.200 1.600-8.500-6.300-5.900 8.600-1.100z"/>
+{% elif name == 'head' %}
+<path fill="none" stroke="#4a4590" stroke-width="6" d="M36 88C34 34 106 34 104 88"/>
+<path fill="#3fe3f5" fill-opacity=".62" stroke="#c8fbff" stroke-width="2.500" stroke-linejoin="round" d="M40 80Q70 72 100 80L99 95Q88 103 76 97L70 92L64 97Q52 103 41 95Z"/>
+<path stroke="#fff" stroke-opacity=".8" stroke-width="2.500" stroke-linecap="round" d="M47 83L44 91M54 81.500L50 93"/>
+<circle fill="#4a4590" cx="36" cy="89" r="10"/><circle fill="#4a4590" cx="104" cy="89" r="10"/><circle fill="#ff6fcf" cx="36" cy="89" r="5"/><circle fill="#ff6fcf" cx="104" cy="89" r="5"/>
+<path stroke="#4a4590" stroke-width="3" d="M108 81L117 58"/><circle fill="#ffd34a" cx="118" cy="55" r="5"/>
+{% elif name == 'pet' %}
+<path fill="none" stroke="#7f93c2" stroke-width="6" stroke-linecap="round" d="M-68 212Q-86 208 -82 188"/><circle cx="-82" cy="186" r="5" fill="#ff6fcf"/>
+<path fill="#9fb0d8" d="M-66 190H-28Q-22 190 -22 197V218Q-22 224 -28 224H-66Q-72 224 -72 218V197Q-72 190 -66 190Z"/>
+<path fill="#7f93c2" d="M-68 219H-52V226H-68ZM-42 219H-26V226H-42Z"/><path fill="#ffd34a" d="M-47 199l2.500 5 5.500.800-4 3.900.9 5.500-4.900-2.600-4.900 2.600.9-5.500-4-3.900 5.500-.800z"/>
+<path fill="#b9c7e8" d="M-72 156L-70 138L-56 148H-38L-24 138L-22 156V182Q-22 190 -30 190H-64Q-72 190 -72 182Z"/>
+<path fill="#2b2558" d="M-62 157H-32Q-28 157 -28 161V177Q-28 181 -32 181H-62Q-66 181 -66 177V161Q-66 157 -62 157Z"/>
+<g fill="#3fe3f5"><circle cx="-56" cy="167" r="4.500"/><circle cx="-38" cy="167" r="4.500"/></g><path fill="none" stroke="#3fe3f5" stroke-width="2" stroke-linecap="round" d="M-51 174Q-49 177 -47 174Q-45 177 -43 174"/>
+{% elif name == 'home' %}
+<path fill="#4a3f9c" d="M-108 70H-66V206H-108Z"/><path fill="#5d50b8" d="M-101 48H-73V70H-101Z"/>
+<path stroke="#7f93c2" stroke-width="3" d="M-87 48V22"/><circle fill="#ff6fcf" cx="-87" cy="20" r="4.500"/>
+<g fill="#ffe08a"><path d="M-102 80H-94V89H-102ZM-91 80H-83V89H-91ZM-102 97H-94V106H-102ZM-91 114H-83V123H-91ZM-102 131H-94V140H-102ZM-91 131H-83V140H-91ZM-102 148H-94V157H-102Z"/></g>
+<g fill="#3fe3f5"><path d="M-91 97H-83V106H-91ZM-102 114H-94V123H-102ZM-91 148H-83V157H-91ZM-97 54H-77V62H-97Z"/></g>
+<path fill="#2b2558" stroke="{{ c.main }}" stroke-width="3" d="M-79 78H-60V150H-79Z"/>
+<path fill="#ff6fcf" d="M-69.500 84l2 4.300 4.700.600-3.400 3.200.8 4.600-4.100-2.200-4.100 2.200.8-4.600-3.400-3.200 4.700-.600z"/><path stroke="#3fe3f5" stroke-width="3" stroke-linecap="round" d="M-74 107H-65M-74 116H-65M-74 125H-65M-74 134H-65"/>
+<path fill="#2b2558" d="M-97 206V184Q-87 174 -77 184V206Z"/>
+{% elif name == 'palace' %}
+<path fill="#5d50b8" d="M146 96Q160 72 174 96V204H146ZM214 88Q229 62 244 88V204H214Z"/>
+<path fill="#7466d4" d="M176 66Q194 30 212 66V204H176Z"/><path stroke="#c8fbff" stroke-width="3" d="M194 46V26"/><circle fill="#ffd34a" cx="194" cy="24" r="4.500"/>
+<path fill="none" stroke="#3fe3f5" stroke-width="5" d="M166 84Q194 100 222 84"/><path fill="none" stroke="{{ c.main }}" stroke-width="5" d="M140 136Q194 160 250 136"/>
+<g fill="#ffe08a"><path d="M183 70H190V79H183ZM198 70H205V79H198ZM183 104H190V113H183ZM198 104H205V113H198ZM183 121H190V130H183ZM154 104H160V112H154ZM163 104H169V112H163ZM222 98H228V106H222ZM231 114H237V122H231ZM154 119H160V127H154Z"/></g>
+<g fill="#3fe3f5"><path d="M198 121H205V130H198ZM231 98H237V106H231ZM222 114H228V122H222ZM163 119H169V127H163Z"/></g>
+<path fill="#2b2558" d="M182 204V176Q194 162 206 176V204Z"/>
+{% elif name == 'wings' %}
+<path fill="#ff6fcf" fill-opacity=".85" stroke="#ffd6f3" stroke-width="3" stroke-linejoin="round" d="M60 128L-14 88L0 116L-12 122L10 142L60 148ZM80 128L154 88L140 116L152 122L130 142L80 148Z"/>
+<path fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2" d="M4 106L56 134M8 132L56 142M136 106L84 134M132 132L84 142"/>
+{% elif name == 'bigpet' %}
+<path fill="none" stroke="#c97a1c" stroke-width="10" stroke-linecap="round" d="M172 190Q152 184 154 164M232 190Q248 198 246 214"/>
+<path fill="#f2a52c" d="M176 178H228Q236 178 236 186V212Q236 220 228 220H176Q168 220 168 212V186Q168 178 176 178Z"/>
+<path fill="#4a4590" d="M174 216H196V229H174ZM208 216H230V229H208Z"/>
+<path fill="#ffc861" d="M176 128H228Q238 128 238 138V166Q238 176 228 176H176Q166 176 166 166V138Q166 128 176 128Z"/>
+<path fill="#2b2558" d="M178 137H226Q230 137 230 141V163Q230 167 226 167H178Q174 167 174 163V141Q174 137 178 137Z"/>
+<g fill="#3fe3f5"><circle cx="190" cy="149" r="5.500"/><circle cx="214" cy="149" r="5.500"/></g><path fill="none" stroke="#3fe3f5" stroke-width="2.500" stroke-linecap="round" d="M194 159Q202 164 210 159"/>
+<path stroke="#4a4590" stroke-width="3" d="M202 128V114"/><circle fill="#ff6fcf" cx="202" cy="112" r="5"/><circle fill="#fff" cx="154" cy="162" r="7"/>
+<path fill="#e2574c" d="M202 210C184 198 192 186 202 194C212 186 220 198 202 210Z"/>
+{% endif %}
+{% endmacro %}
+
+{# The land behind the hero. Places stand between its hills. #}
+{% macro sky(theme) %}
+{% if theme == 'neon' %}<path fill="#40348a" d="M-130 -22H270V250H-130Z"/><circle fill="#ffd9a0" cx="152" cy="14" r="20"/>
+<g fill="#fff" opacity=".8"><circle cx="-30" cy="20" r="1.800"/><circle cx="18" cy="2" r="1.500"/><circle cx="-58" cy="60" r="1.500"/><circle cx="110" cy="34" r="1.800"/><circle cx="214" cy="40" r="1.500"/><circle cx="4" cy="52" r="1.300"/></g>
+{% else %}<path fill="#bfe3f5" d="M-130 -22H270V250H-130Z"/>{% endif %}
+{% endmacro %}
+{% macro clouds(theme) %}
+{% if theme == 'neon' %}<path fill="#5647ad" d="M-130 128H-112V104H-92V136H-74V88H-46V140H-30V112H-6V146H12V96H36V134H58V80H84V130H104V108H126V142H146V92H172V128H190V104H212V138H232V98H256V124H270V250H-130Z"/>
+{% else %}<path fill="#fff" d="M-108 34q2-14 16-13 6-14 21-8 10-9 20 3 15-2 15 12 0 6-6 6H-102q-6 0-6 0ZM186 18q1-11 13-10 5-11 17-6 9-7 17 3 12-1 12 9 0 5-5 5H191q-5 0-5-1Z"/>{% endif %}
+{% endmacro %}
+{% macro far(theme) %}
+{% if theme == 'neon' %}<path fill="#4b3f9f" d="M-130 176H-98V160H-60V182H-26V154H6V178H40V162H92V180H128V158H168V176H206V164H240V182H270V250H-130Z"/>
+{% else %}<path fill="#9fcf9a" d="M-130 170Q-70 118 -10 158T120 150Q200 112 270 160V250H-130Z"/>{% endif %}
+{% endmacro %}
+{% macro near(theme) %}
+{% if theme == 'neon' %}<path fill="#2b2558" d="M-130 198H270V250H-130Z"/><path fill="none" stroke="#3fe3f5" stroke-opacity=".65" stroke-width="1.500" d="M-130 199H270M-130 210H270M-130 227H270M70 199V250M40 199L16 250M10 199L-40 250M-20 199L-96 250M-52 199L-152 250M100 199L124 250M130 199L180 250M160 199L236 250M192 199L292 250"/>
+{% else %}<path fill="#6fb866" d="M-130 204Q-30 168 70 196T270 190V250H-130Z"/>{% endif %}
+{% endmacro %}
+
+{% macro gear_part(theme, name, c) %}{{ neon(name, c) if theme == 'neon' else knight(name, c) }}{% endmacro %}
+
+{% set boxes = {'knight': {'back': '12 104 116 116', 'feet': '42 178 56 56', 'left': '1 121 64 64', 'right': '75 34 100 100', 'pet': '-89 146 86 86',
+  'head': '8 -14 124 124', 'home': '-182 18 190 190', 'palace': '118 32 152 176', 'wings': '-24 30 188 188', 'bigpet': '153 124 110 110'},
+  'neon': {'back': '12 104 116 116', 'feet': '42 180 56 56', 'left': '1 119 64 64', 'right': '70 36 100 100', 'pet': '-94 136 92 92',
+  'head': '18 26 104 104', 'home': '-186 14 198 198', 'palace': '103 20 182 190', 'wings': '-24 30 188 188', 'bigpet': '138 102 128 128'}} %}
 {# Alone, in the colours of the child's part of the board. #}
-{% macro gear_icon(name, color) %}
-<svg viewBox="{{ boxes[name] }}" aria-hidden="true">{{ gear_part(name, {'main': 'var(--kc)', 'dark': 'var(--kt)', 'soft': 'var(--ks)', 'accent': accents[color]}) }}</svg>
+{% macro gear_icon(theme, name, color) %}
+<svg viewBox="{{ boxes[theme][name] }}" aria-hidden="true">{{ gear_part(theme, name, {'main': 'var(--kc)', 'dark': 'var(--kt)', 'soft': 'var(--ks)', 'accent': accents[color]}) }}</svg>
 {% endmacro %}

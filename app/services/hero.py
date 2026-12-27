@@ -1,23 +1,35 @@
-"""A child's hero page: a level from every star ever earned, the gear that comes with it, and badges.
+"""A child's hero page: a level, gear, pets and places, badges, and the perks parents give for a level.
 
-Nothing here is stored. It all follows from the ledger and the approved taps, so whatever is undone there
-no longer counts here. Spending, misses and stars a parent takes away never lower a level.
+All but the choices people make follows from the ledger and the approved taps, so whatever is undone there no longer
+counts here. A level never drops for spending, misses or stars a parent takes away, and pets and places stay.
+Gear wears out without good days: see hearts().
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from flask import current_app, url_for
 
-from ..db import get_setting
+from ..db import get_setting, set_setting, write
 from . import avatar, quests, rules
 
 EARNED = f"(l.kind IN ('earn','bonus','quest') AND {rules.NOT_UNDONE})"
 AWARDED = f"(l.kind = 'adjustment' AND l.delta > 0 AND l.ref_type IS NULL AND {rules.NOT_UNDONE})"
 
-# What a hero gets, and at which level. The pictures are in templates/_gear.html.
-GEAR = ((2, "cape", "Cape"), (3, "boots", "Boots"), (5, "shield", "Shield"), (7, "wand", "Star wand"),
-        (10, "owl", "Owl friend"), (13, "helmet", "Helmet"), (16, "tower", "Tower"), (20, "castle", "Castle"),
-        (25, "wings", "Wings"), (30, "dragon", "Dragon friend"))
+# What a hero gets, and at which level. Gear wears out, the rest stays. The pictures are in templates/_gear.html.
+GEAR = ((2, "back"), (3, "feet"), (5, "left"), (7, "right"), (13, "head"), (25, "wings"))
+WORLD = ((10, "pet"), (16, "home"), (20, "palace"), (30, "bigpet"))
+# Themes a child can pick, from which level, and what the pieces are called in them.
+THEMES = {
+    "knight": {"name": "Knight", "icon": "🏰", "level": 1, "pieces": {
+        "back": "Cape", "feet": "Boots", "left": "Shield", "right": "Star wand", "head": "Helmet", "wings": "Wings",
+        "pet": "Owl", "home": "Tower", "palace": "Castle", "bigpet": "Dragon"}},
+    "neon": {"name": "Neon city", "icon": "🤖", "level": 1, "pieces": {
+        "back": "Glow coat", "feet": "Rocket boots", "left": "Light shield", "right": "Light staff", "head": "Visor", "wings": "Jet wings",
+        "pet": "Robot cat", "home": "Neon tower", "palace": "Sky city", "bigpet": "Big robot"}},
+}
+HEARTS = 7
+GOOD_DAY = 10  # stars, until a parent sets another number for a child
+LOOK_BACK = 60  # days; hearts from before that make no difference any more
 RANKS = ((30, "Star Legend"), (20, "Star Hero"), (10, "Star Knight"), (5, "Star Ranger"), (1, "Star Scout"))
 METALS = ("bronze", "silver", "gold", "rainbow")
 # icon, name, what is counted, and the count for each metal
@@ -47,6 +59,73 @@ def stars_earned(db, child_id: int) -> int:
     """Jobs, routines, quests and manual awards, ever."""
     return db.execute(f"SELECT COALESCE(SUM(l.delta), 0) FROM ledger l WHERE l.child_id = ? AND ({EARNED} OR {AWARDED})",
                       (child_id,)).fetchone()[0]
+
+
+def start(db, today: date) -> None:
+    """Days before heroes existed in this home are not held against anyone."""
+    if get_setting(db, "heroes_since") is None:
+        set_setting(db, "heroes_since", today.isoformat())
+
+
+def target(db, child_id: int, on: date) -> int:
+    row = db.execute("SELECT stars FROM hero_targets WHERE child_id = ? AND from_on <= ? ORDER BY from_on DESC LIMIT 1",
+                     (child_id, on.isoformat())).fetchone()
+    return row["stars"] if row else GOOD_DAY
+
+
+def hearts(db, child_id: int, today: date) -> dict:
+    """A good day gives two hearts back, any other day takes one. Today only counts once it is good.
+
+    Behaviour counts: stars a parent takes away and missed jobs lower a day's stars, spending does not.
+    Days off, days the child is sick or away, and days without any job or routine take nothing."""
+    stars = dict(db.execute(
+        f"SELECT l.on_date, SUM(l.delta) FROM ledger l WHERE l.child_id = ? AND l.kind <> 'reward' "
+        f"AND l.ref_type IS NOT 'ledger' AND {rules.NOT_UNDONE} GROUP BY l.on_date", (child_id,)).fetchall())
+    first = max(get_setting(db, "heroes_since", today.isoformat()), min(stars, default=today.isoformat()),
+                (today - timedelta(days=LOOK_BACK)).isoformat())
+    left, on = HEARTS, date.fromisoformat(first)
+    while on <= today:
+        if stars.get(on.isoformat(), 0) >= target(db, child_id, on):
+            left = min(HEARTS, left + 2)
+        elif on < today and not _rests(db, child_id, on):
+            left = max(0, left - 1)
+        on += timedelta(days=1)
+    return {"left": left, "today": max(0, stars.get(today.isoformat(), 0)), "target": target(db, child_id, today)}
+
+
+def _rests(db, child_id: int, on: date) -> bool:
+    return (rules.is_skip_day(db, on)
+            or db.execute("SELECT 1 FROM hero_rests WHERE child_id = ? AND ? BETWEEN first_on AND last_on",
+                          (child_id, on.isoformat())).fetchone() is not None
+            or not (any(t["child_id"] == child_id for t in rules.scheduled_tasks(db, on))
+                    or rules.scheduled_routines(db, on, child_id)))
+
+
+def fresh(owned: int, left: int) -> int:
+    """How many pieces of gear still work. From 3 hearts up all do; below, the newest go first, and at 0 none is left."""
+    return min(owned, -(-owned * left // 3)) if left > 0 else 0
+
+
+def perks(db, child_id: int, level: int) -> list[dict]:
+    """Every perk with its state for a child: given, ready (reached, not given yet) or later."""
+    rows = db.execute("SELECT p.*, g.given_at FROM perks p LEFT JOIN perks_given g ON g.perk_id = p.id AND g.child_id = ? "
+                      "WHERE p.active = 1 OR g.given_at IS NOT NULL ORDER BY p.level, p.id", (child_id,))
+    return [dict(p, icon=p["icon"] or "🎁", state="given" if p["given_at"] else "ready" if level >= p["level"] else "later")
+            for p in rows]
+
+
+def give_perk(db, perk_id: int, child_id: int, now) -> None:
+    with write(db):
+        perk = next((p for p in perks(db, child_id, level_at(stars_earned(db, child_id))) if p["id"] == perk_id), None)
+        if not perk or perk["state"] != "ready":
+            raise rules.RuleError("That one was already given, or the level is not reached.")
+        db.execute("INSERT INTO perks_given (perk_id, child_id, given_at) VALUES (?, ?, ?)", (perk_id, child_id, rules.to_utc(now)))
+
+
+def pick_theme(db, child_id: int, theme: str) -> None:
+    if theme not in THEMES or level_at(stars_earned(db, child_id)) < THEMES[theme]["level"]:
+        raise rules.RuleError("That theme is not open yet.")
+    db.execute("UPDATE children SET hero_theme = ? WHERE id = ? AND active = 1", (theme, child_id))
 
 
 def counts(db, child_id: int) -> dict[str, int]:
@@ -108,15 +187,32 @@ def page(db, child, now) -> dict:
     level = level_at(earned)
     start, end = stars_for(level), stars_for(level + 1)
     start_on = rules.week_start(now.date(), int(get_setting(db, "week_start", "5")))
-    gear = [{"level": at, "key": key, "name": name, "got": level >= at} for at, key, name in GEAR]
+    theme = child["hero_theme"] if child["hero_theme"] in THEMES else "knight"
+    energy = hearts(db, child["id"], now.date())
+    owned = sum(level >= at for at, _ in GEAR)
+    working, soon = fresh(owned, energy["left"]), fresh(owned, energy["left"] - 2)
+
+    def pieces(kinds):
+        return [{"level": at, "key": key, "name": THEMES[theme]["pieces"][key], "state": "got" if level >= at else "later"}
+                for at, key in kinds]
+    gear, world = pieces(GEAR), pieces(WORLD)
+    for number, piece in enumerate(gear[:owned]):
+        piece["state"] = "worn-out" if number >= working else "tired" if number >= soon else "got"
+    for kind in (gear, world):
+        coming = next((p for p in kind if p["state"] == "later"), None)
+        if coming:
+            coming["state"] = "next"
     parts = avatar.of(child) or avatar.clean({})
     return {
         "level": level, "rank": next(name for at, name in RANKS if level >= at), "earned": earned,
         "to_go": end - earned, "percent": (earned - start) * 100 // (end - start),
-        "gear": gear, "next": next((g for g in gear if not g["got"]), None),
+        "gear": gear, "world": world, "theme": theme, "hearts": energy, "all_hearts": HEARTS,
+        "themes": [dict(t, key=key, open=level >= t["level"]) for key, t in THEMES.items()],
+        "perks": perks(db, child["id"], level),
         "badges": badges(db, child["id"]),
         "today": now.date(), "week": week(db, child["id"], start_on), "last_week": week(db, child["id"], start_on - timedelta(days=7)),
-        "picture": url_for("board.hero_picture", worn=sum(g["got"] for g in gear), v=current_app.config["BUILD"],
+        "picture": url_for("board.hero_picture", theme=theme, worn=working,
+                           world=sum(p["state"] == "got" for p in world), v=current_app.config["BUILD"],
                            spec="-".join([child["color"], *(parts[p] for p in avatar.PARTS)])),
         "made": child["avatar"] is not None,
     }

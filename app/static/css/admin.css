@@ -68,7 +68,7 @@ legend{font-weight:700; font-size:15px; margin-bottom:5px}
 summary{padding:10px 0; font-weight:700; cursor:pointer}
 .steprow{display:flex; margin-bottom:7px}
 .steprow input{margin:0 5px 0 0 !important}
-.steprow [name$=_order]{flex:0 0 54px} .steprow [name$=_icon]{flex:0 0 66px} .steprow [name$=_points]{flex:0 0 60px; margin-right:0 !important}
+.steprow [name$=_order]{flex:0 0 54px} .steprow [name$=_icon]{flex:0 0 74px} .steprow [name$=_points]{flex:0 0 60px; margin-right:0 !important}
 .row > .date{flex:0 0 158px}
 @media (max-width:520px){
   .steprow{flex-wrap:wrap; padding-bottom:9px; border-bottom:1px solid var(--line)}

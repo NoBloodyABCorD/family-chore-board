@@ -1,4 +1,4 @@
--- Chore board database, version 4. db.py upgrades older files.
+-- Chore board database, version 5. db.py upgrades older files.
 --
 -- Conventions
 --   *_at     UTC timestamp, 'YYYY-MM-DDTHH:MM:SSZ'
@@ -10,7 +10,7 @@
 
 PRAGMA journal_mode = WAL;       -- stored in the file
 PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;
 
 CREATE TABLE children (
   id     INTEGER PRIMARY KEY,                   -- chosen in setup.toml, so a child can be renamed
@@ -18,7 +18,8 @@ CREATE TABLE children (
   color  TEXT NOT NULL DEFAULT 'blue',         -- the favourite colour, a palette name from board.css
   avatar TEXT,                                 -- JSON, the parts in services/avatar.py; NULL = not made yet
   sort   INTEGER NOT NULL DEFAULT 0,
-  active INTEGER NOT NULL DEFAULT 1
+  active INTEGER NOT NULL DEFAULT 1,
+  hero_theme TEXT NOT NULL DEFAULT 'knight'    -- the look of the hero page, a key of THEMES in services/hero.py
 );
 
 -- Kinds of day: home, school or daycare. On a skip day everyone is at home.
@@ -234,6 +235,38 @@ CREATE TABLE badges (                               -- counts are derived from a
   icon      TEXT,
   category  TEXT NOT NULL,
   threshold INTEGER NOT NULL CHECK (threshold > 0)
+);
+
+-- Heroes: levels, gear and badges follow from the ledger; only what people choose is kept here.
+
+CREATE TABLE hero_targets (                         -- the stars that make a good day for a child's hero; the newest up to a day counts
+  child_id INTEGER NOT NULL REFERENCES children(id),
+  from_on  TEXT NOT NULL,
+  stars    INTEGER NOT NULL CHECK (stars >= 0),     -- 0: gear never wears out
+  PRIMARY KEY (child_id, from_on)
+);
+
+CREATE TABLE hero_rests (                           -- sick or away: gear does not wear out on these days
+  id       INTEGER PRIMARY KEY,
+  child_id INTEGER NOT NULL REFERENCES children(id),
+  first_on TEXT NOT NULL,                           -- first day, included
+  last_on  TEXT NOT NULL,                           -- last day, included
+  CHECK (last_on >= first_on)
+);
+
+CREATE TABLE perks (                                -- what a child may do on reaching a level, chosen by the parents
+  id     INTEGER PRIMARY KEY,
+  title  TEXT NOT NULL,
+  icon   TEXT,
+  level  INTEGER NOT NULL CHECK (level > 1),
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE perks_given (
+  perk_id  INTEGER NOT NULL REFERENCES perks(id),
+  child_id INTEGER NOT NULL REFERENCES children(id),
+  given_at TEXT NOT NULL,
+  PRIMARY KEY (perk_id, child_id)
 );
 
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);

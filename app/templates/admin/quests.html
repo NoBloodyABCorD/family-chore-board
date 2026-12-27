@@ -1,9 +1,10 @@
 {% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
 {% from "_icons.html" import icon, stars %}
 {% block title %}Quests{% endblock %}
 {% block main %}
 <h1>Quests</h1>
-<div class="tabs"><a href="/admin/tasks">Jobs</a><a href="/admin/tasks/quests" aria-current="page">Quests</a></div>
+{{ f.job_tabs("quests") }}
 <p>Extra jobs a child can pick from the board. Skipping one never costs stars.</p>
 <p><a class="button go" href="/admin/tasks/quests/new">Add a quest</a> <a class="button" href="/admin/tasks/badges">Badges</a></p>
 {% for q in quests %}

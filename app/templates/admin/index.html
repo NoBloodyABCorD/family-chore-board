@@ -28,7 +28,14 @@
   </div>
 </section>
 {% endfor %}
-{% if not taps and not requests %}<p class="empty">Nothing is waiting.</p>{% endif %}
+{% for p in perks %}
+<section class="panel item {{ p.child.color }}">
+  {{ face(p.child) }}
+  <div class="what"><b>{{ p.child.name }}</b> reached level {{ p.level }}: {{ icon(p.icon) }} {{ p.title }}<small>A treat you chose for this level</small></div>
+  <div class="actions">{{ button("/admin/perk/%d/%d/given" % (p.id, p.child.id), "Given", "go") }}</div>
+</section>
+{% endfor %}
+{% if not taps and not requests and not perks %}<p class="empty">Nothing is waiting.</p>{% endif %}
 
 <h2 id="adjust">Add or take away stars</h2>
 <form method="post" action="/admin/adjust" class="panel">

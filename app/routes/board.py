@@ -82,15 +82,15 @@ def avatar(view, spec):
     return Response(render_template("avatar.svg", a=parts, view=view, skin=skin, blush=blush), mimetype="image/svg+xml")
 
 
-@bp.get("/avatar/hero-<int:worn>/<spec>.svg")
-def hero_picture(worn, spec):
-    """A child as a hero, with the first pieces of gear. All in the address, as above."""
+@bp.get("/avatar/hero-<theme>-<int:worn>-<int:world>/<spec>.svg")
+def hero_picture(theme, worn, world, spec):
+    """A child as a hero, with the first pieces of gear, pets and places. All in the address, as above."""
     parts = figures.read_spec(spec)
-    if not parts or worn > len(hero.GEAR):
+    if not parts or theme not in hero.THEMES or worn > len(hero.GEAR) or world > len(hero.WORLD):
         abort(404)
     skin, blush = figures.SKINS[parts["skin"]]
-    return Response(render_template("avatar.svg", a=parts, view="hero", skin=skin, blush=blush,
-                                    worn=[key for _, key, _ in hero.GEAR[:worn]]), mimetype="image/svg+xml")
+    return Response(render_template("avatar.svg", a=parts, view="hero", skin=skin, blush=blush, theme=theme,
+                                    worn=[key for _, key in hero.GEAR[:worn] + hero.WORLD[:world]]), mimetype="image/svg+xml")
 
 
 @bp.get("/hero/<int:child_id>")
@@ -160,6 +160,16 @@ def tap_step(step_id, child_id):
     response = make_response(render_template("_sheet.html", sheet=sheet) if sheet else "")
     response.headers["HX-Trigger"] = "board-changed"
     return response
+
+
+@bp.post("/hero/<int:child_id>/theme")
+def hero_theme(child_id):
+    db, _ = current()
+    try:
+        hero.pick_theme(db, child_id, request.form.get("theme"))
+    except rules.RuleError:
+        pass
+    return hero_page(child_id) if is_htmx() else redirect(f"/hero/{child_id}", 303)
 
 
 @bp.get("/quest/<int:quest_id>/who")

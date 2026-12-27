@@ -13,7 +13,7 @@ from werkzeug.datastructures import MultiDict
 
 from app import create_app
 from app.db import get_db
-from app.services import avatar, forms, quests, rules
+from app.services import avatar, forms, hero, quests, rules
 
 ROOT = Path(__file__).resolve().parent.parent
 HISTORY_DAYS = 6
@@ -51,6 +51,8 @@ QUESTS = [  # the last number is the child who did it during the week
     (dict(title="Sort the socks", icon="sock", points=8, category="helper"), None),
     (dict(title="Read a story aloud", icon="📚", points=10, category="reader", takers="every"), None),
 ]
+PERKS = [("🍝", "Pick what we have for dinner", 3), ("🌙", "Stay up 15 minutes later", 6), ("🚲", "An outing with one parent", 10),
+         ("🏕️", "Sleep in the living room tent", 15), ("🎂", "Bake any cake together", 20)]
 WEEK = {1: dict.fromkeys(range(5), "school"), 2: dict.fromkeys(range(5), "school"), 3: dict.fromkeys((0, 2, 4), "daycare")}
 FIGURES = {
     1: dict(skin="tan", hair="spiky", haircolor="black", mouth="grin", clothes="hoodie", glasses="round", size="tall"),
@@ -100,6 +102,7 @@ ends = {today + timedelta(days=24)}
                 for column, value in zip(("order", "id", "icon", "title", "points"), (str(number), "", *choice)):
                     fields.add(f"option_{column}", value)
             forms.TaskForm.read(fields).create(db, start)
+        db.executemany("INSERT INTO perks (icon, title, level) VALUES (?, ?, ?)", PERKS)
         for number, (quest, child) in enumerate(QUESTS):
             when = start + timedelta(days=number % HISTORY_DAYS + 1)
             forms.QuestForm.read(MultiDict({k: str(v) for k, v in quest.items()} | {"requires_approval": "1"}), start, True).save(db, None, start)
@@ -108,6 +111,9 @@ ends = {today + timedelta(days=24)}
                 rules.approve(db, quests.finish(db, db.execute("SELECT MAX(id) FROM quest_claims").fetchone()[0], when), when)
         for ago in range(HISTORY_DAYS, -1, -1):
             live_through(db, now - timedelta(days=ago), now)
+        for child in FIGURES:
+            hero.give_perk(db, 1, child, now)
+        hero.pick_theme(db, 1, "neon")
 
 
 def live_through(db, day, now) -> None:
