@@ -43,22 +43,39 @@ Stars add up to rewards and to goals the whole family shares.
 </tr>
 </table>
 
+### Every child is a hero
+
+A tap on a child's face opens their own page. Every star ever earned counts toward the next level, and spending stars
+never lowers it. Levels bring gear, pets, places and real treats that you choose, such as picking dinner.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/hero-neon.webp" alt="A child as a neon city hero at level 6, with hearts, the stars of the week and three pieces of gear"></td>
+<td width="33%"><img src="docs/hero-forest.webp" alt="A child as a magic forest hero with a leaf cape and a firefly lantern"></td>
+<td width="33%"><img src="docs/hero-knight.webp" alt="A child as a knight with a cape and a shield"></td>
+</tr>
+</table>
+
+There are eight themes to pick from. **Quests** are extra jobs that any child can take from the board. They earn badges
+and never cost stars.
+
 ### For the parents
 
-One PIN opens the parent pages on any phone or computer.
+One PIN opens the parent pages on any phone or computer. Everything is set there: children, jobs, rewards, goals and
+backups. A wrong tap or approval can be undone.
 
 <table>
 <tr>
 <th width="25%">Approve jobs</th>
 <th width="25%">Plan the week</th>
 <th width="25%">Make their figures</th>
-<th width="25%">See the board</th>
+<th width="25%">Fill the shop</th>
 </tr>
 <tr>
 <td><img src="docs/parents.webp" alt="Jobs waiting for a parent, with Approve and Not done yet"></td>
 <td><img src="docs/week.webp" alt="Choosing school and daycare days for each child"></td>
 <td><img src="docs/figure.webp" alt="Choosing the color, skin and hair of a child's paper figure"></td>
-<td><img src="docs/phone.webp" alt="The board on a phone"></td>
+<td><img src="docs/rewards.webp" alt="Rewards with their prices in stars, and the family goals"></td>
 </tr>
 </table>
 
@@ -91,7 +108,7 @@ docker compose up -d --build
 
 1. Open `http://<your server>:8787/admin` and choose a parent PIN. Do this first: until a PIN exists,
    anyone on your network can set it.
-2. Write down your children, then add jobs, routines, rewards and a family goal.
+2. Add your children, then add jobs, routines, rewards and a family goal.
 3. Open `http://<your server>:8787` on any phone, tablet or computer the children use.
 
 > [!WARNING]
@@ -111,8 +128,8 @@ Set `user:` in `docker-compose.yml` to the owner of that folder. On a Synology, 
 **Backup and restore**, at the foot of the parents' first page, downloads one file with the children, jobs, stars and the
 whole history. It holds your family's data, so keep it private. The PIN is not in it.
 
-To restore, choose a backup file there, or on the first page of a new install. You see what is in it before anything is replaced, and a copy of the board as it
-was stays on the server. The PIN stays the same, and jobs from the days since the backup do not count as missed.
+To restore, choose a backup file there, or on the first page of a new install. You see what is in it before anything is
+replaced, and a copy of the board as it was stays on the server. The PIN stays the same, and jobs from the days since the backup do not count as missed.
 
 </details>
 
@@ -206,6 +223,8 @@ Taps count for one minute past a cutoff, because the board can be up to 30 secon
 The board adapts to the screen by itself: a phone, a tablet either way up, or a computer. Upright, the children are
 under each other. On its side, they stand next to each other. A big monitor gets bigger text. When a day has more jobs
 than fit, the board scrolls.
+
+<img src="docs/phone.webp" width="300" alt="The board on a phone, with one job per line">
 
 </details>
 
