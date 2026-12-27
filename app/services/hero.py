@@ -23,9 +23,27 @@ THEMES = {
     "knight": {"name": "Knight", "icon": "🏰", "level": 1, "pieces": {
         "back": "Cape", "feet": "Boots", "left": "Shield", "right": "Star wand", "head": "Helmet", "wings": "Wings",
         "pet": "Owl", "home": "Tower", "palace": "Castle", "bigpet": "Dragon"}},
-    "neon": {"name": "Neon city", "icon": "🤖", "level": 1, "pieces": {
+    "pirate": {"name": "Pirate", "icon": "🦜", "level": 1, "pieces": {
+        "back": "Coat", "feet": "Sea boots", "left": "Ship's wheel", "right": "Spyglass", "head": "Pirate hat", "wings": "Sail wings",
+        "pet": "Parrot", "home": "Lighthouse", "palace": "Ship", "bigpet": "Octopus"}},
+    "forest": {"name": "Magic forest", "icon": "🍄", "level": 1, "pieces": {
+        "back": "Leaf cape", "feet": "Elf boots", "left": "Firefly lantern", "right": "Crystal staff", "head": "Antler crown", "wings": "Butterfly wings",
+        "pet": "Fox", "home": "Mushroom house", "palace": "Tree house", "bigpet": "Unicorn"}},
+    "neon": {"name": "Neon city", "icon": "🌃", "level": 1, "pieces": {
         "back": "Glow coat", "feet": "Rocket boots", "left": "Light shield", "right": "Light staff", "head": "Visor", "wings": "Jet wings",
         "pet": "Robot cat", "home": "Neon tower", "palace": "Sky city", "bigpet": "Big robot"}},
+    "dino": {"name": "Dinosaur", "icon": "🌋", "level": 4, "pieces": {
+        "back": "Dino tail", "feet": "Dino feet", "left": "Fossil shield", "right": "Big bone", "head": "Dino hood", "wings": "Glider wings",
+        "pet": "Baby dino", "home": "Cave", "palace": "Volcano", "bigpet": "Long neck"}},
+    "robot": {"name": "Robot", "icon": "🤖", "level": 6, "pieces": {
+        "back": "Jet pack", "feet": "Iron boots", "left": "Gear shield", "right": "Big wrench", "head": "Robot helmet", "wings": "Propellers",
+        "pet": "Robot dog", "home": "Workshop", "palace": "Rocket", "bigpet": "Robot dino"}},
+    "space": {"name": "Space", "icon": "🚀", "level": 9, "pieces": {
+        "back": "Space pack", "feet": "Moon boots", "left": "Planet shield", "right": "Star flag", "head": "Space helmet", "wings": "Solar wings",
+        "pet": "Little alien", "home": "Moon base", "palace": "Space station", "bigpet": "Star whale"}},
+    "super": {"name": "Superhero", "icon": "💥", "level": 12, "pieces": {
+        "back": "Hero cape", "feet": "Hero boots", "left": "Power burst", "right": "Star lamp", "head": "Mask", "wings": "Fire wings",
+        "pet": "Super hamster", "home": "Hero tower", "palace": "Cloud base", "bigpet": "Super elephant"}},
 }
 HEARTS = 7
 GOOD_DAY = 10  # stars, until a parent sets another number for a child

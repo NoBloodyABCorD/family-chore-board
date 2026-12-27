@@ -16,7 +16,7 @@
 {% set accent = accents[a.color] %}
 {% set ink = '#1c1310' if a.skin in ('brown', 'deep') else '#33261f' %}
 {% set gear = view if view in ('warm', 'rain') else 'everyday' %}
-{% set hat = 'warm' if gear == 'warm' else 'helmet' if 'head' in worn and theme == 'knight' else 'cap' if a.extra == 'cap' else '' %}
+{% set hat = 'warm' if gear == 'warm' else 'helmet' if 'head' in worn and theme in ('knight', 'pirate', 'dino', 'robot') else 'cap' if a.extra == 'cap' else '' %}
 {% set gear_colors = {'main': main, 'dark': dark, 'soft': soft, 'accent': accent} %}
 {# A piece of gear, when it is worn. #}
 {% macro wear(name) %}{% if name in worn %}{% call sheet() %}{{ gear_part(theme, name, gear_colors) }}{% endcall %}{% endif %}{% endmacro %}
@@ -163,6 +163,6 @@
 {% elif a.extra == 'flower' %}{% call sheet() %}<g fill="{{ accent }}"><circle cx="50" cy="55" r="6"/><circle cx="60" cy="58" r="6"/><circle cx="59" cy="68" r="6"/><circle cx="48" cy="70" r="6"/><circle cx="43" cy="62" r="6"/></g><circle fill="#fff6e8" cx="52" cy="63" r="5"/>{% endcall %}
 {% elif a.extra == 'crown' %}{% call sheet() %}<path fill="#f6c638" d="M46 60L41 33L55 44L70 27L85 44L99 33L94 60Q70 53 46 60Z"/><g fill="{{ main }}"><circle cx="70" cy="47" r="4"/><circle cx="55" cy="51" r="3"/><circle cx="85" cy="51" r="3"/></g>{% endcall %}
 {% endif %}
-{% if theme == 'neon' %}{{ wear('head') }}{% endif %}
+{% if theme in ('neon', 'forest', 'space', 'super') %}{{ wear('head') }}{% endif %}
 </g>
 </svg>

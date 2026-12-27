@@ -18,13 +18,11 @@
         <img src="{{ hero.picture }}" alt="">
         <div class="hero-level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.600 7.200.900-5.300 5 1.400 7.100L12 17.900l-6.400 3.500L7 14.300l-5.300-5 7.200-.900z"/></svg><b><span class="sr">Level </span>{{ hero.level }}</b></div>
       </div>
-      <div class="hero-name"><h2 id="sheet-title">{{ kid.name }}</h2><span class="grow">{{ hero.rank }}</span>
-        {% if hero.themes|length > 1 %}
-        <form method="post" action="/hero/{{ kid.id }}/theme" hx-post="/hero/{{ kid.id }}/theme" hx-target="#sheet">
-          {% for t in hero.themes %}<button name="theme" value="{{ t.key }}" aria-label="{{ t.name }}{% if not t.open %}, at level {{ t.level }}{% endif %}"{% if t.key == hero.theme %} aria-pressed="true"{% elif not t.open %} disabled{% endif %}>{{ icon(t.icon) }}{% if not t.open %}<small>{{ icon('star') }}{{ t.level }}</small>{% endif %}</button>{% endfor %}
-        </form>
-        {% endif %}
+      <div class="hero-name"><h2 id="sheet-title">{{ kid.name }}</h2><span class="rank">{{ hero.rank }}</span>
       </div>
+      <form class="hero-themes" method="post" action="/hero/{{ kid.id }}/theme" hx-post="/hero/{{ kid.id }}/theme" hx-target="#sheet">
+        {% for t in hero.themes %}<button name="theme" value="{{ t.key }}" aria-label="{{ t.name }}{% if not t.open %}, at level {{ t.level }}{% endif %}"{% if t.key == hero.theme %} aria-pressed="true"{% elif not t.open %} disabled{% endif %}>{{ icon(t.icon) }}{% if not t.open %}<small>{{ icon('star') }}{{ t.level }}</small>{% endif %}</button>{% endfor %}
+      </form>
       <div class="hero-xp">
         <span class="bar"><i style="width:{{ hero.percent }}%"></i></span>
         <span class="lv">{{ hero.level + 1 }}</span>

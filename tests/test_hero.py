@@ -80,7 +80,7 @@ def test_the_picture_shows_the_gear_in_its_address(house):
     pictures = [client.get("/avatar/hero-%s-%d-%d/%s.svg" % (*which, spec)) for which in shown]
     assert all(p.status_code == 200 for p in pictures)
     assert len({p.data for p in pictures}) == len(pictures)
-    for wrong in ("knight-7-0", "knight-0-5", "pirate-1-1"):
+    for wrong in ("knight-7-0", "knight-0-5", "wizard-1-1"):
         assert client.get(f"/avatar/hero-{wrong}/{spec}.svg").status_code == 404
     assert client.get("/avatar/hero-knight-1-1/nonsense.svg").status_code == 404
 
@@ -175,7 +175,7 @@ def test_a_child_picks_a_theme(house, monkeypatch):
     page = client.post("/hero/1/theme", data={"theme": "neon"}, headers={"HX-Request": "true"}).text
     assert "/avatar/hero-neon-0-0/" in page
     monkeypatch.setitem(hero.THEMES, "knight", hero.THEMES["knight"] | {"level": 5})
-    for closed in ("knight", "pirate"):
+    for closed in ("knight", "super", "wizard"):
         client.post("/hero/1/theme", data={"theme": closed})
     assert house.scalar("SELECT hero_theme FROM children WHERE id = 1") == "neon"
     assert "Knight, at level 5" in client.get("/hero/1").text

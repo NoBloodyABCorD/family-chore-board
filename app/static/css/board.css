@@ -297,12 +297,12 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
 .hero-week p > b{color:var(--kt)}
 .hero-week .before > *{margin:0}
 .hero-week .before{display:block; margin-top:0; font-size:14px; color:var(--dim)}
-.hero-name .grow{flex:1}
-.hero-name form{display:flex}
-.hero-name button{position:relative; width:52px; height:52px; margin-left:8px; border:3px solid #d8d1bf; border-radius:50%; background:#fff; font-size:27px; line-height:1; text-align:center}
-.hero-name button[aria-pressed]{border-color:var(--kc); background:var(--ks); box-shadow:0 0 0 2px var(--kc)}
-.hero-name button:disabled{opacity:.6}
-.hero-name small{position:absolute; right:-4px; bottom:-6px; padding:1px 5px; border-radius:9px; background:#fff; font-size:13px}
+.hero-themes{display:flex; flex-wrap:wrap; padding:6px 15px 0}
+.hero-themes button{position:relative; width:48px; height:48px; margin:4px 3px; border:3px solid #d8d1bf; border-radius:50%; background:#fff; font-size:27px; line-height:1; text-align:center}
+.hero-themes button[aria-pressed]{border-color:var(--kc); background:var(--ks); box-shadow:0 0 0 2px var(--kc)}
+.hero-themes button:disabled{background:#f3efe5}
+.hero-themes button:disabled > :not(small){opacity:.4}
+.hero-themes small{position:absolute; right:-5px; bottom:-6px; padding:1px 5px; border:1px solid #d8d1bf; border-radius:9px; background:#fff; font-size:13px; color:#2b2a30}
 .hearts{display:flex; align-items:center; padding:5px 18px 2px}
 .hs{display:flex; flex:none; margin-right:14px}
 .hs svg{width:31px; height:31px; margin-right:2px; fill:#eee8da; stroke:#b9ae95; stroke-width:1.5}
@@ -364,6 +364,7 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .gear.world{grid-gap:6px}
   .perks{grid-template-columns:1fr}
   .hearts{padding:5px 10px 2px}
+  .hero-themes{max-width:250px}
   .hs svg{width:23px; height:23px; margin-right:1px}
   .hs{margin-right:8px}
   .hero-name span{font-size:16px}
@@ -378,6 +379,7 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .hero-more{flex:1; min-width:0}
 }
 @media (min-width:561px) and (max-width:1100px) and (orientation:landscape){
+  .hero-themes{max-width:250px}
   .gear li > svg{width:52px; height:52px}
   .gear li{font-size:13px}
   .badges{grid-template-columns:repeat(2,minmax(0,1fr))}

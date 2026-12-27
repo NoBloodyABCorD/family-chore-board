@@ -114,6 +114,7 @@ ends = {today + timedelta(days=24)}
         for child in FIGURES:
             hero.give_perk(db, 1, child, now)
         hero.pick_theme(db, 1, "neon")
+        hero.pick_theme(db, 2, "forest")
 
 
 def live_through(db, day, now) -> None:
