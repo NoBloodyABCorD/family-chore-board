@@ -1,5 +1,6 @@
 """Reads the database into what the board templates show. Changes nothing."""
 
+from dataclasses import replace
 from datetime import date, datetime
 
 from ..db import get_setting
@@ -87,12 +88,22 @@ def task_tile(db, row, now) -> dict:
         "value": task.value_at(today, when), "later_value": task.points,
         "quick_until": clock(task.quick_until)[0] if quick else None,
         "due": label(task.due) if task.due and not rules.is_skip_day(db, today) else None,
+        "choice": None, "pick": False, "quick_bonus": task.quick_bonus,
+        "choices": [dict(o, icon=o["icon"] or row["icon"] or "⭐", chosen=False,
+                         value=replace(task, points=o["points"]).value_at(today, when))
+                    for o in rules.task_options(db, row["id"])],
     }
-    tap = db.execute("SELECT * FROM completions WHERE task_id = ? AND on_date = ? AND status <> 'rejected'",
-                     (row["id"], on)).fetchone()
+    if tile["choices"]:
+        tile.update(pick=True, value=max(c["value"] for c in tile["choices"]))
+    tap = db.execute("SELECT c.*, o.title AS choice FROM completions c LEFT JOIN task_options o ON o.id = c.option_id "
+                     "WHERE c.task_id = ? AND c.on_date = ? AND c.status <> 'rejected'", (row["id"], on)).fetchone()
     if tap:  # the value froze at the tap
-        tile.update(state="done" if tap["status"] == "approved" else "pending", quick=False, value=tap["value"],
-                    at=label(rules.from_utc(tap["created_at"], now)))
+        waiting = tap["status"] == "pending"
+        tile.update(state="pending" if waiting else "done", quick=False, value=tap["value"], choice=tap["choice"],
+                    at=label(rules.from_utc(tap["created_at"], now)),
+                    pick=tile["pick"] and waiting and when < rules.closes_at(db, task, today))
+        for choice in tile["choices"]:
+            choice["chosen"] = choice["id"] == tap["option_id"]
         return tile
     miss = db.execute(
         "SELECT m.*, (SELECT delta FROM ledger WHERE ref_type = 'miss' AND ref_id = m.id AND delta < 0) AS taken "
@@ -105,6 +116,7 @@ def task_tile(db, row, now) -> dict:
     elif miss or when >= rules.closes_at(db, task, today):
         tile.update(state="missed", quick=False, value=miss["taken"] if miss else None,
                     at=label(task.due) if task.due else "midnight")
+    tile["pick"] = tile["pick"] and tile["state"] == "open"
     return tile
 
 

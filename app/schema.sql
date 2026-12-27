@@ -1,4 +1,4 @@
--- Chore board database, version 3. db.py upgrades older files.
+-- Chore board database, version 4. db.py upgrades older files.
 --
 -- Conventions
 --   *_at     UTC timestamp, 'YYYY-MM-DDTHH:MM:SSZ'
@@ -10,7 +10,7 @@
 
 PRAGMA journal_mode = WAL;       -- stored in the file
 PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;
 
 CREATE TABLE children (
   id     INTEGER PRIMARY KEY,                   -- chosen in setup.toml, so a child can be renamed
@@ -84,7 +84,7 @@ CREATE TABLE tasks (
   kind              TEXT NOT NULL CHECK (kind IN ('chore','oneoff','quest')),
   title             TEXT NOT NULL,
   icon              TEXT,
-  points            INTEGER NOT NULL CHECK (points >= 0),
+  points            INTEGER NOT NULL CHECK (points >= 0),  -- with choices: the most a choice is worth
   quick_bonus       INTEGER NOT NULL DEFAULT 0 CHECK (quick_bonus >= 0),
   quick_until       TEXT,                             -- HH:MM
   due_time          TEXT,                             -- HH:MM, NULL = end of day
@@ -109,6 +109,16 @@ CREATE TABLE task_days (                            -- chores only; daily = seve
   PRIMARY KEY (task_id, weekday)
 );
 
+CREATE TABLE task_options (                         -- a job with choices: the child picks one, and it sets the stars
+  id      INTEGER PRIMARY KEY,
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  title   TEXT NOT NULL,
+  icon    TEXT,
+  points  INTEGER NOT NULL CHECK (points >= 0),
+  sort    INTEGER NOT NULL DEFAULT 0,
+  active  INTEGER NOT NULL DEFAULT 1
+);
+
 CREATE TABLE quest_claims (
   id          INTEGER PRIMARY KEY,
   quest_id    INTEGER NOT NULL REFERENCES tasks(id),
@@ -131,7 +141,8 @@ CREATE TABLE completions (                          -- one row per accepted tap
   status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
   created_at TEXT NOT NULL,
   decided_at TEXT,
-  decided_by TEXT CHECK (decided_by IN ('parent','system')),
+  decided_by TEXT CHECK (decided_by IN ('parent','system')),  -- system: paid at the tap, or the child picked another choice
+  option_id  INTEGER REFERENCES task_options(id),   -- the choice, for a job with choices
   CHECK ((task_id IS NOT NULL) + (step_id IS NOT NULL) + (claim_id IS NOT NULL) = 1)
 );
 -- A double tap cannot count twice; a rejected tap leaves room for another.

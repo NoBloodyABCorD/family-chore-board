@@ -127,9 +127,10 @@ def index():
     today = now.date()
     taps = [dict(row, when=when(row["created_at"], now), late=is_late(db, row, now)) for row in db.execute(
         """SELECT c.id, c.on_date, c.value, c.created_at, c.task_id, k.name, k.color, k.avatar,
-                  COALESCE(t.title, s.title) AS title, COALESCE(t.icon, s.icon, '⭐') AS icon
+                  COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, COALESCE(t.icon, s.icon, '⭐') AS icon
            FROM completions c JOIN children k ON k.id = c.child_id
            LEFT JOIN tasks t ON t.id = c.task_id LEFT JOIN routine_steps s ON s.id = c.step_id
+           LEFT JOIN task_options o ON o.id = c.option_id
            WHERE c.status = 'pending' ORDER BY c.created_at""")]
     requests = [dict(row, when=when(row["requested_at"], now), balance=rules.balance(db, row["child_id"]))
                 for row in db.execute(
@@ -408,7 +409,7 @@ def tasks():
            WHERE t.kind = 'chore' OR (t.kind = 'oneoff' AND t.due_date >= ?)
            ORDER BY t.active DESC, k.sort, t.sort, t.id""",
         ((now.date() - timedelta(days=14)).isoformat(),)).fetchall()
-    return render_template("admin/tasks.html", tasks=[dict(r, schedule=schedule(r, now.date()), due=time_label(r["due_time"]),
+    return render_template("admin/tasks.html", tasks=[dict(r, options=rules.task_options(db, r["id"]), schedule=schedule(r, now.date()), due=time_label(r["due_time"]),
                                        quick=time_label(r["quick_until"])) for r in rows])
 
 

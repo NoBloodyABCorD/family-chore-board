@@ -58,6 +58,12 @@ class House:
         self.db.executemany("INSERT INTO task_days VALUES (?, ?)", [(task_id, d) for d in days])
         return task_id
 
+    def meal(self, **columns):
+        """A job with two choices. Returns it, then the choices."""
+        task = self.task(title="Dinner", points=5, **columns)
+        return task, *(self.db.execute("INSERT INTO task_options (task_id, title, points) VALUES (?, ?, ?)",
+                                       (task, title, points)).lastrowid for title, points in (("Ate all", 5), ("Ate some", 2)))
+
     def bedtime(self, children=(1, 2, 3), **columns):
         row = {"title": "Bedtime", "quick_until": "20:30", "quick_bonus": 5} | columns
         routine = self.db.execute(f"INSERT INTO routines ({','.join(row)}) VALUES ({','.join('?' * len(row))})",

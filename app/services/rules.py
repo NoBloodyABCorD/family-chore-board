@@ -6,6 +6,7 @@ opens its own transaction and raises RuleError when the action is not allowed.
 
 import json
 import sqlite3
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 
 from ..db import get_setting, set_setting, write
@@ -46,6 +47,12 @@ def _naive(when: datetime) -> datetime:
 def task_rules(row) -> Task:
     return Task(row["quick_bonus"], _time(row["quick_until"]), _time(row["due_time"]),
                 row["points"], row["miss_penalty"])
+
+
+def task_options(db, task_id: int) -> list[sqlite3.Row]:
+    """The choices of a job. Most jobs have none."""
+    return db.execute("SELECT * FROM task_options WHERE task_id = ? AND active = 1 ORDER BY sort, id",
+                      (task_id,)).fetchall()
 
 
 def routine_rules(row) -> Routine:
@@ -123,8 +130,11 @@ def _require_open(db, rules, on: date, effective: datetime) -> None:
         raise RuleError("The time for this is over.")
 
 
-def tap_task(db, task_id: int, on: date, now: datetime) -> int:
-    """Record a tap at its value right now. Returns the completion id."""
+def tap_task(db, task_id: int, on: date, now: datetime, option_id: int | None = None) -> int:
+    """Record a tap at its value right now. Returns the completion id.
+
+    A job with choices needs one of them. Until a parent decides, the child can pick another: that is a
+    new tap, so a parent who still sees the old choice cannot approve the new one by accident."""
     with write(db):
         effective = _tap_time(on, now)
         row = next((t for t in scheduled_tasks(db, on) if t["id"] == task_id), None)
@@ -133,10 +143,19 @@ def tap_task(db, task_id: int, on: date, now: datetime) -> int:
         if db.execute("SELECT 1 FROM misses WHERE task_id = ? AND on_date = ?",
                       (task_id, on.isoformat())).fetchone():
             raise RuleError("The time for this is over.")
-        rules = task_rules(row)
+        rules, options = task_rules(row), task_options(db, task_id)
+        if options or option_id is not None:
+            option = next((o for o in options if o["id"] == option_id), None)
+            if option is None:
+                raise RuleError("Pick one of the choices.")
+            rules = replace(rules, points=option["points"])
         _require_open(db, rules, on, effective)
+        if option_id is not None:
+            db.execute("UPDATE completions SET status = 'rejected', decided_at = ?, decided_by = 'system' "
+                       "WHERE task_id = ? AND on_date = ? AND status = 'pending' AND option_id IS NOT ?",
+                       (to_utc(now), task_id, on.isoformat(), option_id))
         return _tap(db, row["child_id"], "task_id", task_id, on, rules.value_at(on, effective),
-                    not row["requires_approval"], now)
+                    not row["requires_approval"], now, option_id)
 
 
 def tap_step(db, step_id: int, child_id: int, on: date, now: datetime) -> int:
@@ -151,11 +170,11 @@ def tap_step(db, step_id: int, child_id: int, on: date, now: datetime) -> int:
         return _tap(db, child_id, "step_id", step_id, on, step["points"], routine["auto_approve"], now)
 
 
-def _tap(db, child_id, column, item_id, on, value, auto, now) -> int:
+def _tap(db, child_id, column, item_id, on, value, auto, now, option_id=None) -> int:
     cursor = db.execute(
-        f"INSERT INTO completions (child_id, {column}, on_date, value, created_at) "
-        "VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-        (child_id, item_id, on.isoformat(), value, to_utc(now)))
+        f"INSERT INTO completions (child_id, {column}, on_date, value, created_at, option_id) "
+        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        (child_id, item_id, on.isoformat(), value, to_utc(now), option_id))
     if not cursor.rowcount:
         raise RuleError("Already tapped.")
     if auto:
@@ -167,12 +186,13 @@ def _tap(db, child_id, column, item_id, on, value, auto, now) -> int:
 
 def _completion(db, completion_id: int) -> sqlite3.Row:
     row = db.execute(
-        """SELECT c.*, COALESCE(t.title, s.title) AS title, s.routine_id
+        """SELECT c.*, COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, s.routine_id
            FROM completions c LEFT JOIN tasks t ON t.id = c.task_id
+           LEFT JOIN task_options o ON o.id = c.option_id
            LEFT JOIN routine_steps s ON s.id = c.step_id
            WHERE c.id = ? AND c.status = 'pending'""", (completion_id,)).fetchone()
     if row is None:
-        raise RuleError("That one was already decided.")
+        raise RuleError("That one was already decided or changed.")
     return row
 
 

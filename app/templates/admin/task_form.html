@@ -24,6 +24,12 @@
     <label>Extra stars if quick<input type="number" name="quick_bonus" min="0" max="1000" value="{{ v.quick_bonus }}"></label>
     <label>Quick means before<input type="time" name="quick_until" value="{{ v.quick_until or '' }}"></label>
   </div>
+  {% set chosen = v.options|selectattr("title")|list %}
+  <details{% if chosen %} open{% endif %}>
+    <summary>Choices with their own stars</summary>
+    <p class="hint">For example "Ate some" for 2 and "Ate all" for 5. The child picks one, and its stars count instead of the stars above. Change the numbers on the left to reorder, and empty a name to remove a choice.</p>
+    {{ f.rows(v.options, "option", "choice") }}
+  </details>
   <label>Stars lost if missed<input type="number" name="miss_penalty" min="0" max="1000" value="{{ v.miss_penalty }}"></label>
   <p class="hint">Without a due time, a job stays open until midnight and never costs stars.</p>
   <label class="check"><input type="checkbox" name="requires_approval"{% if v.requires_approval %} checked{% endif %}> A parent approves it before the stars count</label>

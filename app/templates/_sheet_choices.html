@@ -1,0 +1,35 @@
+{# The choices of one job. Expects: sheet.kid, sheet.job (a job tile). #}
+{% from "_face.html" import face %}
+{% set j = sheet.job %}
+<div class="sheet-layer {{ sheet.kid.color }}">
+  <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <div class="sh-ic">{{ icon(j.icon) }}</div>
+      <div class="grow">
+        <h2 id="sheet-title">{{ j.title }}</h2>
+        <div class="sh-sub">{{ sheet.kid.name }} · {% if j.state == 'pending' %}waiting for a grown-up{% else %}pick one{% endif %}</div>
+      </div>
+      {{ face(sheet.kid) }}
+      <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
+    </div>
+    <form method="post" action="/tap/task/{{ j.id }}" hx-post="/tap/task/{{ j.id }}" hx-target="#live" hx-swap="outerHTML" hx-sync="#live:replace">
+    <input type="hidden" name="on" value="{{ sheet.on }}">
+    {% for c in j.choices %}
+    {% if c.chosen %}<div class="step done">{% else %}<button class="step" name="option" value="{{ c.id }}">{% endif %}
+      <span class="step-in">
+        <span class="tic">{{ icon(c.icon) }}</span>
+        <span class="words tn">{{ c.title }}</span>
+        <span class="sp">{{ stars(j.value if c.chosen else c.value) }}</span>
+        <span class="scheck">{% if c.chosen %}{{ icon('tick') }}<span class="sr">picked</span>{% endif %}</span>
+      </span>
+    {% if c.chosen %}</div>{% else %}</button>{% endif %}
+    {% endfor %}
+    </form>
+    {% if j.state == 'pending' %}
+    <div class="sheet-foot">Changed? Pick another one until a grown-up says yes.</div>
+    {% elif j.quick %}
+    <div class="sheet-foot">Each one drops by {{ stars(j.quick_bonus) }} at {{ j.quick_until }}.</div>
+    {% endif %}
+  </section>
+</div>

@@ -290,6 +290,42 @@ def test_kinds_of_day_are_saved_and_a_copy_starts_from_the_original(house, paren
                                                "ON s.routine_id = r.id")] == [("school", "Teeth"), ("home", "Bath")]
 
 
+CHOICES = {"option_order": ["1", "2", ""], "option_id": ["", "", ""], "option_title": ["Ate all", "Ate some", ""],
+           "option_icon": ["", "🥄", ""], "option_points": ["5", "2", "1"]}
+
+
+def test_a_job_with_choices_from_the_form_to_the_stars(house, parent):
+    parent.post("/admin/tasks/new", data=job_form(title="Dinner", points="9", **CHOICES))
+    assert [tuple(r) for r in house.db.execute("SELECT task_id, title, points FROM task_options")] == [
+        (1, "Ate all", 5), (1, "Ate some", 2), (2, "Ate all", 5), (2, "Ate some", 2)]
+    assert house.scalar("SELECT points FROM tasks WHERE id = 1") == 5
+    assert "Ate all or Ate some" in text(parent.get("/admin/tasks"))
+
+    on = DAY.isoformat()
+    assert 'href="/job/1"' in text(parent.get("/")) and "pick one" in text(parent.get("/job/1", headers=HTMX))
+    board = text(parent.post("/tap/task/1", data={"on": on, "option": 2}, headers=HTMX))
+    assert "Ate some · Waiting for a grown-up" in board and 'hx-swap-oob="innerHTML"' in board
+    assert "until a grown-up says yes" in text(parent.get("/job/1"))
+    assert "Dinner: Ate some" in text(parent.get("/admin"))
+    parent.post("/admin/approve/1")
+    assert "Dinner: Ate some" in text(parent.get("/admin/ledger?child=1"))
+    assert "Ate some · done at" in text(parent.get("/"))
+    assert parent.get("/job/1").status_code == 404 and house.balance(1) == 2
+
+
+def test_choices_are_changed_removed_and_copied(house, parent):
+    parent.post("/admin/tasks/new", data=job_form(**CHOICES))
+    copy = text(parent.get("/admin/tasks/new?copy=1"))
+    assert 'value="Ate some"' in copy
+    assert "at least two choices" in text(parent.post("/admin/tasks/1", data=job_form(
+        **CHOICES | {"option_title": ["Ate all", "", ""]})))
+    parent.post("/admin/tasks/1", data=job_form(active="on", **CHOICES | {
+        "option_order": ["2", "1", ""], "option_id": ["1", "2", ""], "option_points": ["6", "3", "1"]}))
+    assert [tuple(o)[:1] + (o["points"],) for o in rules.task_options(house.db, 1)] == [(2, 3), (1, 6)]
+    parent.post("/admin/tasks/1", data=job_form(active="on"))
+    assert rules.task_options(house.db, 1) == [] and len(rules.task_options(house.db, 2)) == 2
+
+
 # Setup file
 
 def test_restarting_with_a_changed_setup_keeps_history(house):
@@ -359,10 +395,23 @@ def test_a_restart_after_the_weekly_reset_keeps_a_longer_goal(house):
     assert house.balance(1) == 40
 
 
-VERSION_2 = """ALTER TABLE tasks DROP COLUMN day_types;
+VERSION_3 = """ALTER TABLE completions DROP COLUMN option_id;
+        DROP TABLE task_options;"""
+VERSION_2 = VERSION_3 + """
+        ALTER TABLE tasks DROP COLUMN day_types;
         ALTER TABLE routines DROP COLUMN day_types;
         DROP TABLE child_week;
         DROP TABLE day_changes;"""
+
+
+def test_a_version_3_file_keeps_its_waiting_jobs(house):
+    job = house.task(1, title="Lunch")
+    tap = rules.tap_task(house.db, job, DAY, at(12))
+    house.db.executescript(VERSION_3 + "PRAGMA user_version = 3;")
+    house.now = at(13)
+    house.restart()
+    rules.approve(house.db, tap, at(13))
+    assert house.balance(1) == 10
 
 
 def test_a_version_2_file_is_upgraded_and_shows_the_same_board(house):
@@ -373,11 +422,10 @@ def test_a_version_2_file_is_upgraded_and_shows_the_same_board(house):
     house.db.executescript(VERSION_2 + "PRAGMA user_version = 2;")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 3
+    assert house.scalar("PRAGMA user_version") == 4
     assert board_view.kids(house.db, at(12)) == before
     fresh = {r["name"]: re.sub(r"\s+|--.*", "", r["sql"]) for r in connect_new(house.folder / "new.db")}
-    assert {"child_week", "day_changes"} <= fresh.keys()
-    for table in ("child_week", "day_changes"):
+    for table in ("child_week", "day_changes", "task_options"):
         assert re.sub(r"\s+", "", house.scalar("SELECT sql FROM sqlite_master WHERE name = ?", table)) == fresh[table]
 
 
@@ -401,11 +449,11 @@ def test_a_version_1_file_is_upgraded_and_keeps_its_stars(house):
         PRAGMA user_version = 1;""")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 3
+    assert house.scalar("PRAGMA user_version") == 4
     assert (house.balance(1), house.goal(at(12)), rules.running_goals(house.db, at(12))[0]["target"]) == (5, 5, 500)
     rules.sweep(house.db, at(8, day=date(2027, 1, 2)))
     assert house.scalar("SELECT COUNT(*) FROM family_goals") == 3
-    copy = connect(house.folder / "chores-before-version-3.db")
+    copy = connect(house.folder / "chores-before-version-4.db")
     assert copy.execute("PRAGMA user_version").fetchone()[0] == 1
     assert copy.execute("SELECT SUM(delta) FROM ledger").fetchone()[0] == 5
     copy.close()

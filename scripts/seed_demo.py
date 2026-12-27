@@ -38,7 +38,9 @@ JOBS = [  # child, then the form's fields
     (3, dict(title="Toys in the bin", icon="🐻", points=5, quick_bonus=3, quick_until="18:00", due_time="20:00")),
     (3, dict(title="Socks in the basket", icon="sock", points=3, due_time="20:00")),
     (1, dict(title="Homework", icon="✏️", points=5, due_time="20:00", day_types=["school"])),
+    *((child, dict(title="Dinner", icon="🍝")) for child in (1, 2, 3)),
 ]
+DINNER = [("😋", "Ate all", "5"), ("🥄", "Ate some", "2")]  # a job with choices
 WEEK = {1: dict.fromkeys(range(5), "school"), 2: dict.fromkeys(range(5), "school"), 3: dict.fromkeys((0, 2, 4), "daycare")}
 FIGURES = {
     1: dict(skin="tan", hair="spiky", haircolor="black", mouth="grin", clothes="hoodie", glasses="round", size="tall"),
@@ -84,6 +86,9 @@ ends = {today + timedelta(days=24)}
             fields = MultiDict({k: str(v) for k, v in job.items() if k != "day_types"} | {"requires_approval": "1", "children": str(child)})
             fields.setlist("days", EVERY_DAY)
             fields.setlist("day_types", job.get("day_types", []))
+            for number, choice in enumerate(DINNER if job["title"] == "Dinner" else ()):
+                for column, value in zip(("order", "id", "icon", "title", "points"), (str(number), "", *choice)):
+                    fields.add(f"option_{column}", value)
             forms.TaskForm.read(fields).create(db, start)
         for ago in range(HISTORY_DAYS, -1, -1):
             live_through(db, now - timedelta(days=ago), now)
@@ -110,11 +115,15 @@ def live_through(db, day, now) -> None:
     for task_id, clock in ((1, "17:30"), (2, "19:00"), (3, "17:40"), (4, "15:30"), (5, "18:20"), (6, "18:30"), (7, "16:30")):
         if task_id in jobs and not (task_id == 4 and on.toordinal() % 3 == 0):
             events.append((at(clock), rules.tap_task, task_id))
+    for task_id in {8, 9, 10} & jobs:
+        choices = rules.task_options(db, task_id)
+        events.append((at("18:10"), rules.tap_task, task_id, choices[(on.toordinal() + task_id) % 3 == 0]["id"]))
     for when, action, *args in sorted(events, key=lambda e: e[0]):
         if today and (when > now or action is rules.tap_task and args != [3]):
             continue
         rules.sweep(db, when)
-        tapped = action(db, *args, on, when)
+        tapped = action(db, args[0], *((args[1],) if action is rules.tap_step else ()), on, when,
+                        *(args[1:] if action is rules.tap_task else ()))
         if action is rules.tap_task and not today:
             rules.approve(db, tapped, when + timedelta(minutes=30))
     if not today:

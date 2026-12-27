@@ -8,7 +8,7 @@ from .scoring import Routine, Task
 
 MAX_STARS = 1000
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-SPARE_STEPS = 4  # empty rows at the end of the routine form
+SPARE_ROWS = 4  # empty rows after the steps of a routine or the choices of a job
 
 
 def day_names(days: str | None) -> str:
@@ -72,6 +72,38 @@ class Form:
         chosen = [kind for kind in DAY_TYPES if kind in data.getlist("day_types")]
         return ",".join(chosen) if 0 < len(chosen) < len(DAY_TYPES) else None
 
+    def rows(self, data, prefix, label) -> list[dict]:
+        """The steps of a routine or the choices of a job, in the order given. An emptied name removes the row."""
+        rows = []
+        for order, row_id, title, icon, points in zip(
+                *(data.getlist(f"{prefix}_{column}") for column in ("order", "id", "title", "icon", "points"))):
+            if title.strip():
+                rows.append({"order": int(order) if order.isascii() and order.isdigit() else 99,
+                             "id": int(row_id) if row_id.isascii() and row_id.isdigit() else "",
+                             "title": title.strip()[:60], "icon": icon.strip()[:16], "points": self.stars(points, label)})
+        return sorted(rows, key=lambda r: r["order"])
+
+    @staticmethod
+    def load_rows(db, table, owner, owner_id) -> list[dict]:
+        return [dict(r, icon=r["icon"] or "") for r in db.execute(
+            f"SELECT id, title, icon, points FROM {table} WHERE {owner} = ? AND active = 1 ORDER BY sort, id", (owner_id,))]
+
+    @staticmethod
+    def padded(rows: list[dict]) -> list[dict]:
+        return rows + [{"id": "", "title": "", "icon": "", "points": 1}] * SPARE_ROWS
+
+    @staticmethod
+    def save_rows(db, table, owner, owner_id, rows) -> None:
+        """Removed rows are switched off, because past taps still point at them."""
+        db.execute(f"UPDATE {table} SET active = 0 WHERE {owner} = ?", (owner_id,))
+        for sort, r in enumerate(r for r in rows if r["title"]):
+            row = (r["title"], r["icon"] or None, r["points"], sort)
+            cursor = db.execute(f"UPDATE {table} SET title = ?, icon = ?, points = ?, sort = ?, active = 1 "
+                                f"WHERE id = ? AND {owner} = ?", (*row, r["id"] or None, owner_id))
+            if not cursor.rowcount:
+                db.execute(f"INSERT INTO {table} (title, icon, points, sort, {owner}) VALUES (?, ?, ?, ?, ?)",
+                           (*row, owner_id))
+
     def check_times(self, rules, **extra) -> None:
         """Let the scoring rules judge the combination of times and stars."""
         if self.errors:
@@ -92,17 +124,19 @@ class TaskForm(Form):
     def blank(cls, today: date):
         return cls({"kind": "chore", "title": "", "icon": "", "points": 5, "quick_bonus": 0, "quick_until": None,
                     "due_time": None, "due_date": today.isoformat(), "miss_penalty": 0, "requires_approval": 1,
-                    "active": 1, "days": list(range(7)), "day_types": None, "children": []})
+                    "active": 1, "days": list(range(7)), "day_types": None, "children": [], "options": cls.padded([])})
 
     @classmethod
     def load(cls, db, task):
         days = [r["weekday"] for r in db.execute("SELECT weekday FROM task_days WHERE task_id = ?", (task["id"],))]
-        return cls({**dict(task), "icon": task["icon"] or "", "days": sorted(days), "children": [task["child_id"]]})
+        return cls({**dict(task), "icon": task["icon"] or "", "days": sorted(days), "children": [task["child_id"]],
+                    "options": cls.padded(cls.load_rows(db, "task_options", "task_id", task["id"]))})
 
     @classmethod
     def read(cls, data, task=None):
         """An existing job keeps its kind and child, so its history stays true."""
         form = cls({})
+        options = form.rows(data, "option", "Stars for a choice")
         kind = task["kind"] if task else "oneoff" if data.get("kind") == "oneoff" else "chore"
         form.values = {
             "kind": kind, "title": form.text(data, "title", "The name", 60), "icon": data.get("icon", "").strip()[:16],
@@ -114,7 +148,12 @@ class TaskForm(Form):
             "days": form.days(data) if kind == "chore" else [],
             "day_types": form.day_types(data) if kind == "chore" else None,
             "children": [] if task else form.numbers(data, "children", "at least one child"),
+            "options": cls.padded(options),
         }
+        if len(options) == 1:
+            form.errors.append("Give at least two choices, or none.")
+        elif options:
+            form.values["points"] = max(o["points"] for o in options)
         if kind == "oneoff":
             try:
                 form.values["due_date"] = date.fromisoformat(data.get("due_date", "")).isoformat()
@@ -135,7 +174,7 @@ class TaskForm(Form):
                 values = row | {"child_id": child_id}
                 cursor = db.execute(f"INSERT INTO tasks ({', '.join(values)}) "
                                     f"VALUES ({', '.join(':' + c for c in values)})", values)
-                self._save_days(db, cursor.lastrowid)
+                self._save_parts(db, cursor.lastrowid)
 
     def update(self, db, task, now) -> None:
         with write(db):
@@ -149,9 +188,10 @@ class TaskForm(Form):
             row["active_from"] = to_utc(now) if rescheduled else task["active_from"]
             db.execute(f"UPDATE tasks SET {', '.join(f'{c} = :{c}' for c in row)} WHERE id = :id",
                        row | {"id": task["id"]})
-            self._save_days(db, task["id"])
+            self._save_parts(db, task["id"])
 
-    def _save_days(self, db, task_id) -> None:
+    def _save_parts(self, db, task_id) -> None:
+        self.save_rows(db, "task_options", "task_id", task_id, self.values["options"])
         db.execute("DELETE FROM task_days WHERE task_id = ?", (task_id,))
         db.executemany("INSERT INTO task_days (task_id, weekday) VALUES (?, ?)",
                        [(task_id, d) for d in self.values["days"]])
@@ -161,43 +201,27 @@ class RoutineForm(Form):
     @classmethod
     def blank(cls):
         return cls({"title": "", "icon": "", "quick_until": None, "due_time": None, "quick_bonus": 0, "active": 1,
-                    "days": list(range(7)), "day_types": None, "children": [], "steps": cls._padded([])})
+                    "days": list(range(7)), "day_types": None, "children": [], "steps": cls.padded([])})
 
     @classmethod
     def load(cls, db, routine):
         def column(sql):
             return [r[0] for r in db.execute(sql, (routine["id"],))]
-        steps = [dict(r, icon=r["icon"] or "") for r in db.execute(
-            "SELECT id, title, icon, points FROM routine_steps WHERE routine_id = ? AND active = 1 ORDER BY sort, id",
-            (routine["id"],))]
-        return cls({**dict(routine), "icon": routine["icon"] or "", "steps": cls._padded(steps),
+        return cls({**dict(routine), "icon": routine["icon"] or "", "steps": cls.padded(cls.load_rows(db, "routine_steps", "routine_id", routine["id"])),
                     "days": column("SELECT weekday FROM routine_days WHERE routine_id = ?"),
                     "children": column("SELECT child_id FROM routine_children WHERE routine_id = ?")})
-
-    @staticmethod
-    def _padded(steps: list[dict]) -> list[dict]:
-        return steps + [{"id": "", "title": "", "icon": "", "points": 1}] * SPARE_STEPS
 
     @classmethod
     def read(cls, data):
         form = cls({})
-        steps = []
-        rows = zip(data.getlist("step_order"), data.getlist("step_id"), data.getlist("step_title"),
-                   data.getlist("step_icon"), data.getlist("step_points"))
-        for order, step_id, title, icon, points in rows:
-            if title.strip():  # an emptied row removes the step
-                steps.append({"order": int(order) if order.isascii() and order.isdigit() else 99,
-                              "id": int(step_id) if step_id.isascii() and step_id.isdigit() else "",
-                              "title": title.strip()[:60], "icon": icon.strip()[:16],
-                              "points": form.stars(points, "Stars for a step")})
-        steps.sort(key=lambda s: s["order"])
+        steps = form.rows(data, "step", "Stars for a step")
         form.values = {
             "title": form.text(data, "title", "The name", 60), "icon": data.get("icon", "").strip()[:16],
             "quick_bonus": form.stars(data.get("quick_bonus"), "The bonus"),
             "quick_until": form.clock(data, "quick_until"), "due_time": form.clock(data, "due_time"),
             "active": int("active" in data), "days": form.days(data),
             "day_types": form.day_types(data),
-            "children": form.numbers(data, "children", "at least one child"), "steps": cls._padded(steps),
+            "children": form.numbers(data, "children", "at least one child"), "steps": cls.padded(steps),
         }
         if not steps:
             form.errors.append("Add at least one step.")
@@ -220,15 +244,4 @@ class RoutineForm(Form):
             db.execute("DELETE FROM routine_children WHERE routine_id = ?", (routine_id,))
             db.executemany("INSERT INTO routine_children (routine_id, child_id) "
                            "SELECT ?, id FROM children WHERE id = ?", [(routine_id, c) for c in v["children"]])
-            self._save_steps(db, routine_id)
-
-    def _save_steps(self, db, routine_id) -> None:
-        """Removed steps are switched off, because past taps still point at them."""
-        db.execute("UPDATE routine_steps SET active = 0 WHERE routine_id = ?", (routine_id,))
-        for sort, step in enumerate(s for s in self.values["steps"] if s["title"]):
-            row = (step["title"], step["icon"] or None, step["points"], sort)
-            cursor = db.execute("UPDATE routine_steps SET title = ?, icon = ?, points = ?, sort = ?, active = 1 "
-                                "WHERE id = ? AND routine_id = ?", (*row, step["id"] or None, routine_id))
-            if not cursor.rowcount:
-                db.execute("INSERT INTO routine_steps (title, icon, points, sort, routine_id) VALUES (?, ?, ?, ?, ?)",
-                           (*row, routine_id))
+            self.save_rows(db, "routine_steps", "routine_id", routine_id, v["steps"])

@@ -67,6 +67,59 @@ def test_a_job_without_approval_pays_at_the_tap(house):
     assert house.balance(1) == 2
 
 
+def test_a_choice_sets_the_stars_and_counts_once(house):
+    meal, everything, some = house.meal()
+    shown = tile(house, meal, at(17))
+    assert (shown["pick"], shown["value"], [c["value"] for c in shown["choices"]]) == (True, 5, [5, 2])
+    other_job, other_choice, _ = house.meal()
+    for wrong in (None, other_choice):
+        with pytest.raises(RuleError, match="Pick one"):
+            rules.tap_task(house.db, meal, DAY, at(17), wrong)
+    with pytest.raises(RuleError, match="Pick one"):
+        rules.tap_task(house.db, house.task(1), DAY, at(17), some)
+    rules.approve(house.db, rules.tap_task(house.db, meal, DAY, at(17), some), at(18))
+    assert (house.balance(1), tile(house, meal, at(18))["choice"]) == (2, "Ate some")
+    with pytest.raises(RuleError, match="Already"):
+        rules.tap_task(house.db, meal, DAY, at(18), everything)
+    assert house.balance(1) == 2
+
+
+def test_another_choice_replaces_the_one_that_waits(house):
+    meal, everything, some = house.meal(due_time="19:00", miss_penalty=3)
+    first = rules.tap_task(house.db, meal, DAY, at(18), some)
+    with pytest.raises(RuleError, match="Already"):
+        rules.tap_task(house.db, meal, DAY, at(18), some)
+    second = rules.tap_task(house.db, meal, DAY, at(18, 20), everything)
+    with pytest.raises(RuleError, match="changed"):  # a parent whose page still shows the first choice
+        rules.approve(house.db, first, at(18, 21))
+    assert tile(house, meal, at(18, 21))["pick"]
+    with pytest.raises(RuleError, match="over"):
+        rules.tap_task(house.db, meal, DAY, at(19, 5), some)
+    assert not tile(house, meal, at(19, 5))["pick"]
+    rules.sweep(house.db, at(19, 5))
+    assert house.scalar("SELECT COUNT(*) FROM misses") == 0
+    rules.approve(house.db, second, at(19, 30))
+    assert (house.balance(1), house.goal(at(19, 30))) == (5, 5)
+
+
+def test_a_quick_bonus_comes_on_top_of_a_choice(house):
+    meal, everything, some = house.meal(quick_bonus=1, quick_until="18:00")
+    assert [c["value"] for c in tile(house, meal, at(17))["choices"]] == [6, 3]
+    rules.tap_task(house.db, meal, DAY, at(17), some)
+    rules.tap_task(house.db, meal, DAY, at(18, 5), everything)
+    assert tile(house, meal, at(18, 6))["value"] == 5
+
+
+def test_an_old_job_can_get_choices_without_losing_its_tap(house):
+    job = house.task(1, title="Lunch", points=5)
+    tap = rules.tap_task(house.db, job, DAY, at(12))
+    house.db.execute("INSERT INTO task_options (task_id, title, points) VALUES (?, 'Ate all', 5), (?, 'Ate some', 2)", (job, job))
+    shown = tile(house, job, at(13))
+    assert (shown["state"], shown["value"], shown["pick"]) == ("pending", 5, True)
+    rules.approve(house.db, tap, at(13))
+    assert (house.balance(1), tile(house, job, at(13))["state"]) == (5, "done")
+
+
 def test_a_job_worth_nothing_can_be_approved(house):
     rules.approve(house.db, rules.tap_task(house.db, house.task(1, 0), DAY, at(8)), at(9))
     assert house.scalar("SELECT COUNT(*) FROM ledger") == 0

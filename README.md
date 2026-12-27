@@ -129,6 +129,8 @@ Your family's details stay in the `data` folder, which git ignores.
 ## How stars work
 
 - **The value locks at the tap**, not when a parent approves.
+- **A job can have choices** with their own stars, such as "Ate some" for 2 and "Ate all" for 5. The child
+  picks one, and can pick another until a parent decides.
 - **A tap waits for a parent.** If the parent says no before the due time, the job opens again. After it, the job
   counts as missed.
 - **A missed job costs nothing** unless you set a number on that job. A parent can forgive a miss.

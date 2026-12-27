@@ -89,11 +89,22 @@ def close_sheet():
 @bp.post("/tap/task/<int:task_id>")
 def tap_task(task_id):
     db, now = current()
+    option_id = request.form.get("option", type=int)
     try:
-        rules.tap_task(db, task_id, page_date(), now)
+        rules.tap_task(db, task_id, page_date(), now, option_id)
     except rules.RuleError:
         pass  # the board that comes back shows how things stand
-    return board_or_home(db, now)
+    return board_or_home(db, now, close_sheet=option_id is not None)
+
+
+@bp.get("/job/<int:task_id>")
+def choices(task_id):
+    """The choices of a job, for as long as the child can pick one."""
+    db, now = current()
+    kid, tile = next(((k, t) for k in board_view.kids(db, now) for t in k["tiles"]
+                      if not t["routine"] and t["id"] == task_id and t["pick"]), (None, None))
+    return sheet_or_page(db, now, {"kind": "choices", "kid": kid, "job": tile, "on": now.date().isoformat()}
+                         if tile else abort(404))
 
 
 def routine_sheet(db, now, routine_id, child_id):

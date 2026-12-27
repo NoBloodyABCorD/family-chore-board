@@ -39,3 +39,16 @@
   {% for i in "🌞 🌙 🛏️ 👕 👟 🍳 🍽️ 📖 📚 🐻 🎨 🐶 🐱 🌱 🚗 🎒 ✏️ 🎵 🗑️".split() %}<option value="{{ i }}">{% endfor %}
 </datalist>
 {% endmacro %}
+
+{# The steps of a routine or the choices of a job. #}
+{% macro rows(items, prefix, word) %}
+{% for s in items %}
+<div class="steprow">
+  <input type="hidden" name="{{ prefix }}_id" value="{{ s.id }}">
+  <input name="{{ prefix }}_order" type="number" min="1" max="99" value="{{ loop.index }}" aria-label="Order">
+  <input name="{{ prefix }}_icon" value="{{ s.icon }}" maxlength="16" list="icons" placeholder="icon" aria-label="Icon">
+  <input name="{{ prefix }}_title" value="{{ s.title }}" maxlength="60" placeholder="new {{ word }}" aria-label="{{ word|capitalize }} {{ loop.index }}">
+  <input name="{{ prefix }}_points" type="number" min="0" max="1000" value="{{ s.points }}" aria-label="Stars">
+</div>
+{% endfor %}
+{% endmacro %}
