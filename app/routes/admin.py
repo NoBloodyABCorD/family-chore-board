@@ -15,7 +15,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .. import backup as backups
 from .. import prepare_data
 from ..db import get_db, get_setting, set_setting, write
-from ..services import avatar, board_view, family, forms, hero, rules, theme
+from ..services import avatar, board_view, family, forms, hero, quests, rules, theme
 from ..services.rules import RuleError
 from . import current
 
@@ -615,17 +615,25 @@ def edit_task(task_id):
 def quest_list():
     db, now = current()
     rows = [dict(r, over=bool(r["expires_at"]) and rules.from_utc(r["expires_at"], now) <= now,
-                 last=r["expires_at"] and day(forms.last_day(r["expires_at"], now).isoformat(), now.date()))
+                 last=r["expires_at"] and day(forms.last_day(r["expires_at"], now).isoformat(), now.date()),
+                 today=str(quests.moment(now)["weekday"]) in (r["days"] or "").split(","),
+                 days=r["days"] and forms.day_names(r["days"]),
+                 **{name: r[column] and board_view.label(dt.time.fromisoformat(r[column])) for name, column in (("from", "from_time"), ("due", "due_time"))})
             for r in db.execute(
-        """SELECT t.*, b.name AS badge,
-                  (SELECT COUNT(*) FROM quest_claims q WHERE q.quest_id = t.id AND q.released_at IS NULL) AS taken,
+        f"""SELECT t.*, b.name AS badge,
+                  (SELECT group_concat(d.weekday) FROM task_days d WHERE d.task_id = t.id) AS days,
+                  (SELECT group_concat(name || ' ' || times, ', ')
+                   FROM (SELECT k.name, COUNT(*) AS times FROM completions c JOIN quest_claims q ON q.id = c.claim_id
+                         JOIN children k ON k.id = c.child_id WHERE q.quest_id = t.id AND c.status = 'approved' AND q.on_date > :week_ago
+                         GROUP BY k.id ORDER BY k.sort, k.id)) AS week,
                   (SELECT group_concat(k.name || CASE c.status WHEN 'approved' THEN ' did it' WHEN 'pending' THEN ' waits for you'
                                        ELSE ' took it' END, ', ')
                    FROM quest_claims q JOIN children k ON k.id = q.child_id
                    LEFT JOIN completions c ON c.claim_id = q.id AND c.status <> 'rejected'
-                   WHERE q.quest_id = t.id AND q.released_at IS NULL) AS who
+                   WHERE q.quest_id = t.id AND q.on_date IS {quests.DAY} AND q.released_at IS NULL) AS who
            FROM tasks t LEFT JOIN badges b ON b.category = t.category
-           WHERE t.kind = 'quest' ORDER BY t.active DESC, t.id DESC LIMIT 100""")]
+           WHERE t.kind = 'quest' ORDER BY t.active DESC, t.id DESC LIMIT 100""",
+        quests.moment(now) | {"week_ago": (now.date() - timedelta(days=7)).isoformat()})]
     return render_template("admin/quests.html", quests=rows)
 
 
@@ -642,7 +650,7 @@ def edit_quest(quest_id):
             flash(f"Saved: {form.values['title']}")
             return redirect(url_for("admin.quest_list"))
     else:
-        form = forms.QuestForm.load(quest, now) if quest and quest["kind"] == "quest" else forms.QuestForm.blank()
+        form = forms.QuestForm.load(db, quest, now) if quest and quest["kind"] == "quest" else forms.QuestForm.blank()
         if quest_id is None:
             form.values.update(last_day=None, active=1)
     return render_template("admin/quest_form.html", form=form, quest=quest if quest_id else None,

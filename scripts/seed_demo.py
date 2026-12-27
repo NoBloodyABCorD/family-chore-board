@@ -51,6 +51,10 @@ QUESTS = [  # the last number is the child who did it during the week
     (dict(title="Sort the socks", icon="sock", points=8, category="helper"), None),
     (dict(title="Read a story aloud", icon="📚", points=10, category="reader", takers="every"), None),
 ]
+DAILY = [  # offered every day; who took it on the days before, and today if its time has passed
+    (dict(title="The dogs' breakfast", icon="🐶", points=4, category="animals", from_time="06:00", due_time="10:00"), "07:30", (2, 3, 1, 3, 2, 3, 1)),
+    (dict(title="The dogs' dinner", icon="🦴", points=4, category="animals", from_time="16:00", due_time="19:30"), "17:00", (None, 1, 3, 2, 3, 1, 3)),
+]
 PERKS = [("🍝", "Pick what we have for dinner", 3), ("🌙", "Stay up 15 minutes later", 6), ("🚲", "An outing with one parent", 10),
          ("🏕️", "Sleep in the living room tent", 15), ("🎂", "Bake any cake together", 20)]
 WEEK = {1: dict.fromkeys(range(5), "school"), 2: dict.fromkeys(range(5), "school"), 3: dict.fromkeys((0, 2, 4), "daycare")}
@@ -109,6 +113,16 @@ ends = {today + timedelta(days=24)}
             if child:
                 quests.take(db, db.execute("SELECT MAX(id) FROM tasks").fetchone()[0], child, when)
                 rules.approve(db, quests.finish(db, db.execute("SELECT MAX(id) FROM quest_claims").fetchone()[0], when), when)
+        for quest, clock, takers in DAILY:
+            fields = MultiDict({k: str(v) for k, v in quest.items()} | {"repeats": "days", "requires_approval": "1"})
+            fields.setlist("days", EVERY_DAY)
+            forms.QuestForm.read(fields, start, True).save(db, None, start)
+            daily = db.execute("SELECT MAX(id) FROM tasks").fetchone()[0]
+            for ago, child in enumerate(takers):
+                when = datetime.combine(now.date() - timedelta(days=ago), time.fromisoformat(clock), now.tzinfo)
+                if child and when < now:
+                    quests.take(db, daily, child, when)
+                    rules.approve(db, quests.finish(db, db.execute("SELECT MAX(id) FROM quest_claims").fetchone()[0], when), when)
         for ago in range(HISTORY_DAYS, -1, -1):
             live_through(db, now - timedelta(days=ago), now)
         for child in FIGURES:

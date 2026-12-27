@@ -269,7 +269,9 @@ to silver, gold and rainbow. Levels are shown on this page only, so the board do
 Parents set the treats, the stars for a good day and sick days under **Jobs**, **Heroes**.
 
 Quests are extra jobs that any child can take from the board, and that never cost stars. Parents add them under
-**Jobs**, **Quests**, and choose which badge each one counts for.
+**Jobs**, **Quests**, and choose which badge each one counts for. A quest can be offered once, or again on chosen days: for
+example "The dogs' dinner", every day from 4 pm until 7:30 pm, for whoever takes it first. If nobody does it, it goes away
+until the next day.
 
 </details>
 

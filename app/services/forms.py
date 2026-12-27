@@ -276,22 +276,29 @@ class QuestForm(Form):
     @classmethod
     def blank(cls):
         return cls({"title": "", "icon": "", "points": 10, "category": None, "max_takers": 1, "last_day": None,
-                    "requires_approval": 1, "active": 1})
+                    "requires_approval": 1, "active": 1, "repeats": False, "days": list(range(7)), "from_time": None, "due_time": None})
 
     @classmethod
-    def load(cls, quest, now):
-        return cls({**dict(quest), "icon": quest["icon"] or "",
+    def load(cls, db, quest, now):
+        days = [r["weekday"] for r in db.execute("SELECT weekday FROM task_days WHERE task_id = ? ORDER BY weekday", (quest["id"],))]
+        return cls({**dict(quest), "icon": quest["icon"] or "", "repeats": bool(days), "days": days or list(range(7)),
                     "last_day": quest["expires_at"] and last_day(quest["expires_at"], now).isoformat()})
 
     @classmethod
     def read(cls, data, now, new):
         form = cls({})
+        repeats = data.get("repeats") == "days"
         form.values = {
+            "repeats": repeats, "days": form.days(data) if repeats else list(range(7)),
+            "from_time": form.clock(data, "from_time") if repeats else None,
+            "due_time": form.clock(data, "due_time") if repeats else None,
             "title": form.text(data, "title", "The name", 60), "icon": data.get("icon", "").strip()[:16],
             "points": form.stars(data.get("points"), "Stars"), "category": data.get("category", "")[:40] or None,
             "max_takers": cls.EVERY_CHILD if data.get("takers") == "every" else 1, "last_day": None,
             "requires_approval": int("requires_approval" in data), "active": int("active" in data or new),
         }
+        if form.values["from_time"] and form.values["due_time"] and form.values["from_time"] >= form.values["due_time"]:
+            form.errors.append("The quest has to start before it is over.")
         if data.get("last_day"):
             try:
                 form.values["last_day"] = date.fromisoformat(data["last_day"]).isoformat()
@@ -300,16 +307,19 @@ class QuestForm(Form):
         return form
 
     def save(self, db, quest_id: int | None, now) -> None:
-        row = {c: self.values[c] for c in ("title", "points", "category", "max_takers", "requires_approval", "active")}
+        row = {c: self.values[c] for c in ("title", "points", "category", "max_takers", "requires_approval", "active", "from_time", "due_time")}
         row["icon"] = self.values["icon"] or None
         last = self.values["last_day"]
         row["expires_at"] = last and to_utc(datetime.combine(date.fromisoformat(last) + timedelta(days=1), time(), now.tzinfo))
         with write(db):
             if quest_id is None:
                 row |= {"kind": "quest", "active_from": to_utc(now)}
-                db.execute(f"INSERT INTO tasks ({', '.join(row)}) VALUES ({', '.join(':' + c for c in row)})", row)
+                quest_id = db.execute(f"INSERT INTO tasks ({', '.join(row)}) VALUES ({', '.join(':' + c for c in row)})", row).lastrowid
             else:
                 db.execute(f"UPDATE tasks SET {', '.join(f'{c} = :{c}' for c in row)} WHERE id = :id", row | {"id": quest_id})
+            db.execute("DELETE FROM task_days WHERE task_id = ?", (quest_id,))
+            db.executemany("INSERT INTO task_days (task_id, weekday) VALUES (?, ?)",
+                           [(quest_id, d) for d in self.values["days"] if self.values["repeats"]])
 
 
 class PerkForm(Form):

@@ -1,4 +1,4 @@
--- Chore board database, version 5. db.py upgrades older files.
+-- Chore board database, version 6. db.py upgrades older files.
 --
 -- Conventions
 --   *_at     UTC timestamp, 'YYYY-MM-DDTHH:MM:SSZ'
@@ -10,7 +10,7 @@
 
 PRAGMA journal_mode = WAL;       -- stored in the file
 PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 
 CREATE TABLE children (
   id     INTEGER PRIMARY KEY,                   -- never reused: a child taken off the board keeps their row
@@ -99,12 +99,13 @@ CREATE TABLE tasks (
   active            INTEGER NOT NULL DEFAULT 1,
   sort              INTEGER NOT NULL DEFAULT 0,
   day_types         TEXT,                             -- chores only
+  from_time         TEXT,                             -- HH:MM, quests offered anew each day: shown from then on
   CHECK ((kind = 'quest') = (child_id IS NULL)),
   CHECK (kind <> 'quest' OR miss_penalty = 0),        -- a quest never carries a penalty
   CHECK ((kind = 'oneoff') = (due_date IS NOT NULL))
 );
 
-CREATE TABLE task_days (                            -- chores only; daily = seven rows
+CREATE TABLE task_days (                            -- chores, and quests offered anew each day; daily = seven rows
   task_id INTEGER NOT NULL REFERENCES tasks(id),
   weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
   PRIMARY KEY (task_id, weekday)
@@ -125,9 +126,10 @@ CREATE TABLE quest_claims (
   quest_id    INTEGER NOT NULL REFERENCES tasks(id),
   child_id    INTEGER NOT NULL REFERENCES children(id),
   claimed_at  TEXT NOT NULL,
-  released_at TEXT                                  -- put back or expired unfinished
+  released_at TEXT,                                 -- put back
+  on_date     TEXT                                  -- the day, for a quest with task_days
 );
-CREATE UNIQUE INDEX one_live_claim ON quest_claims(quest_id, child_id) WHERE released_at IS NULL;
+CREATE UNIQUE INDEX one_live_claim ON quest_claims(quest_id, child_id, COALESCE(on_date, '')) WHERE released_at IS NULL;
 
 -- Taps, misses, skip days ------------------------------------------------------
 

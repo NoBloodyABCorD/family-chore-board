@@ -451,7 +451,12 @@ def test_a_restart_after_the_weekly_reset_keeps_a_longer_goal(house):
     assert house.balance(1) == 40
 
 
-VERSION_4 = """
+VERSION_5 = """
+        ALTER TABLE tasks DROP COLUMN from_time;
+        DROP INDEX one_live_claim;
+        ALTER TABLE quest_claims DROP COLUMN on_date;
+        CREATE UNIQUE INDEX one_live_claim ON quest_claims(quest_id, child_id) WHERE released_at IS NULL;"""
+VERSION_4 = VERSION_5 + """
         ALTER TABLE children DROP COLUMN hero_theme;
         DROP TABLE hero_targets;
         DROP TABLE hero_rests;
@@ -485,10 +490,10 @@ def test_a_version_2_file_is_upgraded_and_shows_the_same_board(house):
     house.db.executescript(VERSION_2 + "PRAGMA user_version = 2;")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 5
+    assert house.scalar("PRAGMA user_version") == 6
     assert board_view.kids(house.db, at(12)) == before
     fresh = {r["name"]: re.sub(r"\s+|--.*", "", r["sql"]) for r in connect_new(house.folder / "new.db")}
-    for table in ("child_week", "day_changes", "task_options", "hero_targets", "hero_rests", "perks", "perks_given"):
+    for table in ("one_live_claim", "child_week", "day_changes", "task_options", "hero_targets", "hero_rests", "perks", "perks_given"):
         assert re.sub(r"\s+", "", house.scalar("SELECT sql FROM sqlite_master WHERE name = ?", table)) == fresh[table]
 
 
@@ -512,11 +517,11 @@ def test_a_version_1_file_is_upgraded_and_keeps_its_stars(house):
         PRAGMA user_version = 1;""")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 5
+    assert house.scalar("PRAGMA user_version") == 6
     assert (house.balance(1), house.goal(at(12)), rules.running_goals(house.db, at(12))[0]["target"]) == (5, 5, 500)
     rules.sweep(house.db, at(8, day=date(2027, 1, 2)))
     assert house.scalar("SELECT COUNT(*) FROM family_goals") == 3
-    copy = connect(house.folder / "chores-before-version-5.db")
+    copy = connect(house.folder / "chores-before-version-6.db")
     assert copy.execute("PRAGMA user_version").fetchone()[0] == 1
     assert copy.execute("SELECT SUM(delta) FROM ledger").fetchone()[0] == 5
     copy.close()

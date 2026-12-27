@@ -81,6 +81,9 @@ button:disabled{opacity:.35; cursor:default}
 .end{align-items:flex-end} .end > button{flex:none; margin-bottom:12px}
 ol{padding-left:22px} li{margin:6px 0}
 input.tiny{max-width:110px}
+@supports selector(form:has(input)){  /* an older browser shows the days of a quest all the time */
+  form:has([name=repeats][value=""]:checked) .when-repeats{display:none}
+}
 .steprow{display:flex; margin-bottom:7px}
 .steprow input{margin:0 5px 0 0 !important}
 .steprow [name$=_order]{flex:0 0 54px} .steprow [name$=_icon]{flex:0 0 74px} .steprow [name$=_points]{flex:0 0 60px; margin-right:0 !important}

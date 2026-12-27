@@ -1,7 +1,7 @@
 """Reads the database into what the board templates show. Changes nothing."""
 
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from ..db import get_setting
 from . import quests, rules
@@ -30,13 +30,13 @@ def day_label(on: date) -> str:
 
 def board(db, now: datetime) -> dict:
     """Everything the board needs."""
-    time, ampm = clock(now)
+    hour, ampm = clock(now)
     return {
         "family_name": get_setting(db, "family_name", "Our family"),
-        "day_label": day_label(now.date()), "clock": time, "clock_ampm": ampm,
+        "day_label": day_label(now.date()), "clock": hour, "clock_ampm": ampm,
         "on": now.date().isoformat(), "skip_day": rules.is_skip_day(db, now.date()),
         "goals": [_goal(db, g, now) for g in rules.running_goals(db, now)], "kids": kids(db, now), "rewards": _rewards(db),
-        "quests": [dict(q, last=q["until"] and _last_day(q["until"], now)) for q in quests.on_board(db, now)],
+        "quests": [dict(q, last=_until(q["until"], now)) for q in quests.on_board(db, now)],
     }
 
 
@@ -145,17 +145,23 @@ def _last_day(until: datetime, now) -> str:
         f"{until - timedelta(days=1):%B} {(until - timedelta(days=1)).day}")
 
 
+def _until(ends: datetime | None, now) -> str | None:
+    """A time today, or the last day."""
+    return ends and (label(ends) if ends.time() != time.min else _last_day(ends, now))
+
+
 def quest_tile(row, now) -> dict:
     """A quest the child has taken. Its id is that of the claim."""
     done = row["status"] == "approved"
-    until = row["expires_at"] and _last_day(rules.from_utc(row["expires_at"], now), now)
+    ends = rules.quest_end(row, now)
+    until = _until(ends, now)
     return {"id": row["claim_id"], "title": row["title"], "icon": row["icon"] or "⭐", "routine": False, "quest": True,
             "state": "done" if done else "pending" if row["status"] else "open", "quick": False, "choice": None, "pick": False,
             "value": row["points"] if row["value"] is None else row["value"], "due": None,
             "note": None if row["status"] else f"quest · until {until}" if until else "quest",
             "at": label(rules.from_utc(row["tapped_at"], now)) if row["status"] else None,
             "back": row["tap_id"] if row["status"] == "pending" and (
-                not row["expires_at"] or row["expires_at"] > rules.to_utc(now - rules.GRACE)) else None,
+                not ends or ends > (now - rules.GRACE).replace(tzinfo=None)) else None,
             "ended": _local(row["decided_at"], now) if done else None}
 
 

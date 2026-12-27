@@ -10,8 +10,8 @@
 {% for q in quests %}
 <div class="panel item{% if not q.active or q.over %} off{% endif %}">
   <div class="what">{{ icon(q.icon or '⭐') }} <b>{{ q.title }}</b> {{ stars(q.points) }}
-    <small>{{ q.who or "nobody took it yet" }}{% if q.badge %} · badge: {{ q.badge }}{% endif %}{% if q.max_takers > 1 %} · every child can do it{% endif %}{% if q.last %} · last day {{ q.last }}{% endif %}{% if not q.active %} · switched off{% endif %}</small></div>
-  <div class="actions"><a class="button" href="/admin/tasks/quests/{{ q.id }}">Edit</a><a class="button" href="/admin/tasks/quests/new?copy={{ q.id }}">Offer again</a></div>
+    <small>{% if q.days %}{{ q.days }}{% if q.from_time %} from {{ q.from }}{% endif %}{% if q.due_time %} until {{ q.due }}{% endif %}{% if q.today %} · today: {{ q.who or "nobody took it yet" }}{% endif %}{% if q.week %} · last 7 days: {{ q.week }}{% endif %}{% else %}{{ q.who or "nobody took it yet" }}{% endif %}{% if q.badge %} · badge: {{ q.badge }}{% endif %}{% if q.max_takers > 1 %} · every child can do it{% endif %}{% if q.last %} · last day {{ q.last }}{% endif %}{% if not q.active %} · switched off{% endif %}</small></div>
+  <div class="actions"><a class="button" href="/admin/tasks/quests/{{ q.id }}">Edit</a>{% if not q.days %}<a class="button" href="/admin/tasks/quests/new?copy={{ q.id }}">Offer again</a>{% endif %}</div>
 </div>
 {% else %}<p class="empty">No quests yet.</p>
 {% endfor %}

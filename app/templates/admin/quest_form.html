@@ -8,13 +8,25 @@
 {{ f.errors(form) }}
 <form method="post" class="panel">
   {{ f.name_and_icon(v) }}
+  <fieldset><legend>How often</legend>
+    <label class="check"><input type="radio" name="repeats" value=""{% if not v.repeats %} checked{% endif %}> Once</label>
+    <label class="check"><input type="radio" name="repeats" value="days"{% if v.repeats %} checked{% endif %}> Again on every day chosen below</label>
+  </fieldset>
+  <div class="when-repeats">
+    {{ f.days(v.days) }}
+    <div class="row">
+      <label>Shows from (optional)<input type="time" name="from_time" value="{{ v.from_time or '' }}"></label>
+      <label>Over at (optional)<input type="time" name="due_time" value="{{ v.due_time or '' }}"></label>
+    </div>
+    <p class="hint">Each day it starts fresh, and any child can take it. If nobody has done it when it is over, it goes away until the next chosen day, and nobody loses stars. Without times it is there all day.</p>
+  </div>
   <div class="row">
     <label>Stars<input type="number" name="points" min="0" max="1000" value="{{ v.points }}" required></label>
     <label>Last day (optional)<input type="date" name="last_day" value="{{ v.last_day or '' }}"></label>
   </div>
   <fieldset><legend>Who can do it</legend>
     <label class="check"><input type="radio" name="takers" value="first"{% if v.max_takers == 1 %} checked{% endif %}> The first child who takes it</label>
-    <label class="check"><input type="radio" name="takers" value="every"{% if v.max_takers > 1 %} checked{% endif %}> Every child, once</label>
+    <label class="check"><input type="radio" name="takers" value="every"{% if v.max_takers > 1 %} checked{% endif %}> Every child, once (or once a day)</label>
   </fieldset>
   <fieldset><legend>Counts for this badge</legend><div class="chips">
     <label class="chip"><input type="radio" name="category" value=""{% if not v.category %} checked{% endif %}><span>None</span></label>

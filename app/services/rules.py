@@ -65,6 +65,15 @@ def routine_rules(row) -> Routine:
     return Routine(row["quick_bonus"], _time(row["quick_until"]), _time(row["due_time"]))
 
 
+def quest_end(row, now: datetime) -> datetime | None:
+    """Naive local time. row is a quest, with the day it is for when it is offered anew each day."""
+    ends = [_naive(from_utc(row["expires_at"], now))] if row["expires_at"] else []
+    if row["day"]:
+        on = date.fromisoformat(row["day"])
+        ends.append(datetime.combine(on, _time(row["due_time"])) if row["due_time"] else midnight_after(on))
+    return min(ends, default=None)
+
+
 def is_skip_day(db, on: date) -> bool:
     return db.execute("SELECT 1 FROM skip_days WHERE on_date = ?", (on.isoformat(),)).fetchone() is not None
 
@@ -177,10 +186,10 @@ def take_back_tap(db, completion_id: int, now: datetime) -> None:
             task = db.execute("SELECT * FROM tasks WHERE id = ?", (row["task_id"],)).fetchone()
             on = date.fromisoformat(row["on_date"])
             _require_open(db, task_rules(task), on, _tap_time(on, now))
-        elif row["expires_at"] and row["expires_at"] <= to_utc(now - GRACE):
-            raise RuleError("The time for this is over.")
         elif not row["claim_id"]:
             raise RuleError("Only a job or a quest can be taken back.")
+        elif (ends := quest_end(row, now)) and ends <= _naive(now - GRACE):
+            raise RuleError("The time for this is over.")
         if row["option_id"] is None and now - from_utc(row["created_at"], now) < DOUBLE_TAP:
             raise RuleError("That was a double tap.")
         _decide(db, completion_id, "rejected", now, "child")
@@ -215,7 +224,8 @@ def tap(db, child_id, column, item_id, on, value, auto, now, option_id=None) -> 
 
 def _completion(db, completion_id: int) -> sqlite3.Row:
     row = db.execute(
-        """SELECT c.*, k.name, COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, s.routine_id, t.expires_at
+        """SELECT c.*, k.name, COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, s.routine_id,
+                  t.expires_at, t.due_time, q.on_date AS day
            FROM completions c JOIN children k ON k.id = c.child_id
            LEFT JOIN quest_claims q ON q.id = c.claim_id
            LEFT JOIN tasks t ON t.id = COALESCE(c.task_id, q.quest_id)
