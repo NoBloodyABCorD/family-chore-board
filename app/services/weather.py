@@ -1,6 +1,6 @@
 """Optional live weather from Open-Meteo, off unless setup.toml turns it on.
 
-The server asks, never the tablet, and sends only the location rounded to about 10 km. No account or key.
+The server asks, never the screen showing the board, and sends only the location rounded to about 10 km. No account or key.
 Lookups run in a background thread, so the board never waits for them.
 Free for non-commercial use. The data is CC BY 4.0: credit Open-Meteo.com where it is used.
 """

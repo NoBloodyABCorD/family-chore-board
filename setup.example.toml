@@ -24,7 +24,7 @@ id = 3
 name = "Finn"
 color = "orange"
 
-# How the wall board looks. Parents pick the weather look on the parent page.
+# How the board looks. Parents pick the weather look on the parent page.
 [look]
 season = "auto"                   # auto follows the date; or spring, summer, autumn, winter, or off for the plain board
 hemisphere = "north"              # or "south"

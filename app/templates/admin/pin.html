@@ -10,7 +10,7 @@
   <label>The same PIN again
     <input name="again" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required></label>
   {% endif %}
-  <label class="check"><input type="checkbox" name="keep"{% if request.form.keep %} checked{% endif %}> Keep me signed in for 30 days. Not on the wall tablet.</label>
+  <label class="check"><input type="checkbox" name="keep"{% if request.form.keep %} checked{% endif %}> Keep me signed in for 30 days. Not on a screen the children use.</label>
   <button class="go">{{ "Save" if first else "Open" }}</button>
   <p><a href="/">Back to the board</a></p>
 </form>

@@ -1,4 +1,4 @@
-"""Reads the database into what the wall board templates show. Changes nothing."""
+"""Reads the database into what the board templates show. Changes nothing."""
 
 from datetime import date, datetime
 

@@ -1,4 +1,4 @@
-"""The wall board. No login: children tap their own tiles.
+"""The board. No login: children tap their own tiles.
 
 With HTMX each route returns just the part that changed. Without it, the same links and forms
 work as ordinary pages.

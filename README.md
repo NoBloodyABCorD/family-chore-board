@@ -2,14 +2,14 @@
 
 # ⭐ Chore Board
 
-**A chore and reward board for the wall, clear enough for children who are still learning to read.**
+**A self-hosted chore and reward board for families: children update progress on public page, parents approve from admin login**
 
-Children tap their jobs on a tablet. Parents approve them from a phone.<br>
+Use it on any phone, tablet or computer. Hang one on the wall if you like, but you do not have to.<br>
 Stars add up to rewards and to goals the whole family shares.
 
 [Start](#start) · [What it does](#what-it-does) · [How stars work](#how-stars-work) · [Settings](#where-things-are-set) · [Develop](#develop)
 
-<img src="docs/board.webp" width="900" alt="The board on a tablet: three children side by side with their jobs and stars, two family goals, the shop, and a paper summer landscape">
+<img src="docs/board.webp" width="900" alt="The board: three children side by side with their jobs and stars, two family goals, the shop, and a paper summer landscape">
 
 <sub>The family in all pictures is invented.</sub>
 
@@ -31,7 +31,7 @@ Stars add up to rewards and to goals the whole family shares.
 <td width="62%"><img src="docs/routine.webp" alt="A bedtime routine opened into four steps, each worth one star"></td>
 <td>
 
-**Big pictures, few words.** Each job is a tile with an icon and its stars.
+**Big pictures, few words.** Clear enough for children who are still learning to read. Each job is a tile with an icon and its stars.
 
 **Quick bonus.** A job can be worth more before a set time.
 
@@ -93,7 +93,7 @@ docker compose up -d --build
 1. Open `http://<your server>:8787/admin` and choose a parent PIN. Do this first: until a PIN exists,
    anyone on your network can set it.
 2. Add jobs and routines there.
-3. Open `http://<your server>:8787` on the tablet.
+3. Open `http://<your server>:8787` on any phone, tablet or computer the children use.
 
 > [!WARNING]
 > **Keep it on your home network.** The board has no login by design, and the PIN travels over plain HTTP.
@@ -185,7 +185,7 @@ than fit, the board scrolls.
 Set `season = "off"` under `[look]` for the plain board. Job colours mean the same in every look.
 
 With `live_weather = true` the server asks [Open-Meteo](https://open-meteo.com) for the current weather every
-30 minutes and sends it your location rounded to about 10 km. The tablet never contacts it. If a lookup fails, the
+30 minutes and sends it your location rounded to about 10 km. The phones, tablets and computers showing the board never contact it. If a lookup fails, the
 last weather is kept for up to 3 hours, and then the parents' pick is used. Open-Meteo is free for non-commercial
 use, and its data is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -231,7 +231,7 @@ newer browser features so that older tablets can show them.
 | `app/services/rules.py` | everything that changes stars |
 | `app/services/board_view.py` | turns the database into what the board shows |
 | `app/services/forms.py` | checks and saves the parent forms |
-| `app/routes/` | `board.py` for the wall, `admin.py` for parents |
+| `app/routes/` | `board.py` for the children's page, `admin.py` for parents |
 | `app/services/theme.py`, `weather.py` | the season and weather look |
 | `app/static/css/themes/seasons.css` | those looks; pictures are in `app/static/img/themes/` |
 | `app/services/avatar.py`, `app/templates/avatar.svg` | the parts of a child's figure, and its drawing |

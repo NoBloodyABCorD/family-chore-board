@@ -1,4 +1,4 @@
-"""Chore board: a self-hosted wall board of children's jobs, with a PIN-protected parent admin."""
+"""Chore board: a self-hosted board of children's jobs, with a PIN-protected parent admin."""
 
 import hashlib
 import os
@@ -75,7 +75,7 @@ def _prepare_data(app: Flask, setup_path: Path) -> None:
 
 
 def _build_id(app: Flask) -> str:
-    """Changes when a page or stylesheet does, so a tablet left open picks up a new version."""
+    """Changes when a page or stylesheet does, so a screen left open picks up a new version."""
     digest = hashlib.sha256()
     for folder in (app.static_folder, Path(app.root_path) / app.template_folder):
         for path in sorted(Path(folder).rglob("*")):

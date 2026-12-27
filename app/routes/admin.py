@@ -17,7 +17,7 @@ from . import current
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
-SHORT_SESSION = timedelta(minutes=10)  # a shared tablet: signed out soon after the last page
+SHORT_SESSION = timedelta(minutes=10)  # a shared screen: signed out soon after the last page
 LONG_SESSION = timedelta(days=30)      # "keep me signed in", for a parent's own phone
 MAX_TRIES, LOCK_SECONDS = 5, 300
 

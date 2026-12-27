@@ -1,4 +1,4 @@
-/* Wall board. The rules at the top are for a tablet held upright, about 800 x 1280 CSS px. "Other screens" at the
+/* The board. The rules at the top are for a tablet held upright, about 800 x 1280 CSS px. "Other screens" at the
    end adapts them to phones, small tablets, screens on their side and big monitors.
    Written for an older Android Chrome, so it avoids clamp(), min(), inset, flex gap, container queries and grid
    on <button> (all Chrome 79 or later). No text is below 13px. */
