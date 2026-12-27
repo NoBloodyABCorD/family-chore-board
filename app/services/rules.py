@@ -456,6 +456,10 @@ def decide_reward(db, redemption_id: int, approved: bool, now: datetime) -> None
                    ("approved" if approved else "declined", to_utc(now), redemption_id))
 
 
+# A ledger line l that no later line cancels.
+NOT_UNDONE = "NOT EXISTS (SELECT 1 FROM ledger u WHERE u.ref_type = 'ledger' AND u.ref_id = l.id)"
+
+
 # Totals ------------------------------------------------------------------------------
 
 def balance(db, child_id: int) -> int:

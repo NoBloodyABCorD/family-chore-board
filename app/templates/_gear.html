@@ -1,0 +1,67 @@
+{# The hero's gear in cut paper, drawn where a figure in avatar.svg wears it. c holds the colours main, dark, soft and accent.
+   gear_icon() shows one piece alone by looking at just that part of the drawing. #}
+{# The colour that goes with each favourite colour. #}
+{% set accents = {'blue': '#ffc845', 'teal': '#ff9a62', 'green': '#ffd04f', 'yellow': '#3f8ade', 'orange': '#2a9d98', 'red': '#ffcf56', 'pink': '#7f6be0', 'purple': '#ff9fc0'} %}
+{% macro gear_part(name, c) %}
+{% if name == 'cape' %}
+<path fill="{{ c.accent }}" d="M52 116Q70 108 88 116L118 206Q104 200 95 209Q82 200 70 209Q58 200 45 209Q36 200 22 206Z"/>
+<path fill="#1c2733" opacity=".14" d="M56 124L45 209Q36 200 22 206L52 116ZM84 124L95 209Q104 200 118 206L88 116Z"/>
+{% elif name == 'boots' %}
+<path fill="#b9762f" d="M50 190H70V223H43Q43 211 50 209ZM70 190H90V209Q97 211 97 223H70Z"/>
+<path fill="#f6c638" d="M48 187H70.500V195H48ZM69.500 187H92V195H69.500Z"/>
+<path fill="#7a4a2a" d="M43 219H69V224H43ZM71 219H97V224H71Z"/><path stroke="#7a4a2a" stroke-width="1.500" d="M70 195V223"/>
+{% elif name == 'shield' %}
+<path fill="#f6c638" d="M33 126Q46 134 60 131Q62 164 33 180Q4 164 6 131Q20 134 33 126Z"/>
+<path fill="{{ c.main }}" d="M33 132Q44 138 54.500 136.500Q55 160 33 173Q11 160 11.500 136.500Q22 138 33 132Z"/>
+<path fill="#fff6d8" d="M33 139l4 8.300 9 1.200-6.600 6.200 1.700 9-8.100-4.400-8.100 4.400 1.700-9-6.600-6.200 9-1.200z"/>
+{% elif name == 'wand' %}
+<path stroke="#8a5a22" stroke-width="5" stroke-linecap="round" d="M109 130L123 72"/>
+<path fill="#ffd34a" d="M126 38l6.200 13.200 14.400 1.900-10.600 10 2.700 14.300-12.700-7-12.700 7 2.700-14.300-10.600-10 14.400-1.900z"/>
+<path fill="#fff1b0" d="M126 47l3.600 7.600 8.400 1.100-6.100 5.800 1.500 8.300-7.400-4z"/>
+<circle fill="{{ c.accent }}" cx="121" cy="81" r="3.500"/>
+{% elif name == 'owl' %}
+<path fill="#8a5a3a" d="M-66 176Q-68 152 -58 152L-52 157H-40L-34 152Q-24 152 -26 176L-24 206Q-26 224 -46 224T-68 206Z"/>
+<path fill="#e9cfa6" d="M-46 180Q-32 184 -33 204Q-35 219 -46 219T-59 204Q-60 184 -46 180Z"/>
+<g fill="#6f452b"><path d="M-66 180Q-80 198 -66 216Q-60 200 -62 182ZM-26 180Q-12 198 -26 216Q-32 200 -30 182Z"/></g>
+<g fill="#fffdf4"><circle cx="-55" cy="172" r="9"/><circle cx="-37" cy="172" r="9"/></g>
+<g fill="#2b2a30"><circle cx="-54" cy="172" r="4.500"/><circle cx="-38" cy="172" r="4.500"/></g>
+<path fill="#f2a52c" d="M-50 176H-42L-46 185ZM-58 221H-49V226H-58ZM-43 221H-34V226H-43Z"/>
+<path fill="none" stroke="#b98a5a" stroke-width="2" d="M-53 194l4 4 3-4 3 4 4-4M-53 204l4 4 3-4 3 4 4-4"/>
+{% elif name == 'helmet' %}
+<path fill="#fffdf4" d="M38 70Q14 66 10 34Q22 40 28 38Q26 28 30 22Q44 34 46 58ZM102 70Q126 66 130 34Q118 40 112 38Q114 28 110 22Q96 34 94 58Z"/>
+<path fill="none" stroke="#c9d3dc" stroke-width="2" d="M20 46Q26 58 40 62M31 36Q34 50 43 56M120 46Q114 58 100 62M109 36Q106 50 97 56"/>
+<path fill="#f6c638" d="M36 74C32 32 108 32 104 74Z"/><path fill="#ffe28a" d="M64 43Q70 41 76 43L74 70H66Z"/>
+<path fill="#c98f1b" d="M34 67Q70 57 106 67V77Q70 67 34 77Z"/><circle fill="{{ c.main }}" cx="70" cy="66" r="5"/>
+{% elif name == 'tower' %}
+<path fill="#c9bfae" d="M-106 96H-68V204H-106Z"/><path fill="#ddd4c4" d="M-111 84H-102V90H-96V84H-87H-78V90H-72V84H-63V102H-111Z"/>
+<path fill="{{ c.main }}" d="M-112 86L-87 44L-62 86Z"/><path stroke="#7a4a2a" stroke-width="2.500" d="M-87 46V22"/>
+<path fill="{{ c.accent }}" d="M-87 22L-66 29L-87 36Z"/>
+<path fill="#5b4a3a" d="M-93 128V120A6 7 0 0 1 -81 120V128ZM-95 204V178A8 9 0 0 1 -79 178V204Z"/>
+{% elif name == 'castle' %}
+<path fill="#d8cfc0" d="M158 104H168V110H178V104H188V110H198V104H208V110H218V104H228V196H158Z"/>
+<path fill="#c9bfae" d="M144 88H172V200H144ZM216 88H244V200H216ZM180 72H206V130H180Z"/>
+<path fill="{{ c.main }}" d="M139 90L158 54L177 90ZM211 90L230 54L249 90Z"/><path fill="{{ c.accent }}" d="M174 74L193 34L212 74Z"/>
+<path fill="#5b4a3a" d="M179 200V160A14 15 0 0 1 207 160V200Z"/><g fill="#ffe08a"><path d="M153 118V108A5 6 0 0 1 163 108V118ZM225 118V108A5 6 0 0 1 235 108V118ZM188 98V89A5 6 0 0 1 198 89V98Z"/></g>
+{% elif name == 'wings' %}
+<path fill="#fffdf4" d="M62 134Q30 92 -14 88Q-12 102 -4 108Q-16 110 -18 118Q-8 128 2 128Q-6 134 -4 142Q20 154 62 146ZM78 134Q110 92 154 88Q152 102 144 108Q156 110 158 118Q148 128 138 128Q146 134 144 142Q120 154 78 146Z"/>
+<path fill="none" stroke="#a9c6e0" stroke-width="2.500" stroke-linecap="round" d="M-2 108Q26 112 48 132M4 128Q26 128 48 138M142 108Q114 112 92 132M136 128Q114 128 92 138"/>
+{% elif name == 'dragon' %}
+<path fill="#2f8f6b" d="M212 218Q250 224 252 196Q252 188 246 186L258 180L256 196Q256 232 212 230Z"/>
+<path fill="#f2a52c" d="M206 178Q222 146 246 150Q238 158 242 166Q232 166 232 176Q222 176 214 190Z"/>
+<path fill="#46b086" d="M176 190Q180 176 196 178Q222 182 222 210Q222 226 204 226H180Q170 226 172 210Z"/>
+<path fill="#ffe9b0" d="M176 194Q188 190 196 202Q200 216 194 224H180Q172 222 173 208Z"/>
+<path fill="#f2a52c" d="M176 144L170 130L184 138ZM200 140L208 128L208 144Z"/>
+<path fill="#46b086" d="M158 164Q156 138 188 138Q214 138 214 162Q214 184 188 186Q160 186 158 164Z"/>
+<path fill="#7fd0ab" d="M158 170Q170 162 184 172Q184 185 172 185Q160 183 158 170Z"/>
+<g fill="#fffdf4"><circle cx="176" cy="157" r="7"/><circle cx="198" cy="157" r="7"/></g><g fill="#2b2a30"><circle cx="175" cy="158" r="3.700"/><circle cx="197" cy="158" r="3.700"/></g>
+<g fill="#2f8f6b"><circle cx="166" cy="172" r="1.500"/><circle cx="174" cy="172" r="1.500"/><path d="M178 222H192V228H178ZM202 222H216V228H202Z"/></g>
+<path fill="none" stroke="#2f6b52" stroke-width="2.200" stroke-linecap="round" d="M164 178Q174 184 186 177"/>
+{% endif %}
+{% endmacro %}
+
+{% set boxes = {'cape': '12 104 116 116', 'boots': '42 178 56 56', 'shield': '1 121 64 64', 'wand': '75 34 100 100', 'owl': '-89 146 86 86',
+  'helmet': '8 -14 124 124', 'tower': '-182 18 190 190', 'castle': '118 32 152 176', 'wings': '-24 30 188 188', 'dragon': '153 124 110 110'} %}
+{# Alone, in the colours of the child's part of the board. #}
+{% macro gear_icon(name, color) %}
+<svg viewBox="{{ boxes[name] }}" aria-hidden="true">{{ gear_part(name, {'main': 'var(--kc)', 'dark': 'var(--kt)', 'soft': 'var(--ks)', 'accent': accents[color]}) }}</svg>
+{% endmacro %}

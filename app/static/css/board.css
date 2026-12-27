@@ -251,6 +251,76 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
 .who:disabled{background:#f3f0e8; border-color:#d8d1bf; cursor:default}
 .who:disabled .tm{color:var(--dim)}
 
+/* ---------- hero page ---------- */
+.me{display:flex; align-items:center; flex:1; min-width:0}
+.me .chev{display:inline-block; font-size:14px; transform:rotate(-90deg)}
+.sheet.hero{padding:0; overflow-x:hidden}
+.hero-pic{position:relative; background:#bfe3f5}
+.hero-pic img{display:block; width:100%}
+.hero-pic .sh-close{position:absolute; top:12px; right:12px; margin:0}
+.hero-level{position:absolute; top:4px; left:8px; width:112px; height:112px}
+.hero-level svg{display:block; width:100%; height:100%; fill:#ffc93c; stroke:#fffdf4; stroke-width:1.2; stroke-linejoin:round;
+  filter:drop-shadow(0 2px 2px rgba(20,35,55,.4))}
+.hero-level b{position:absolute; top:41px; right:0; left:0; font:800 38px/1 'Baloo 2','Andika',sans-serif; text-align:center; color:#5c3d00}
+.hero-name{display:flex; align-items:baseline; padding:10px 18px 0}
+.hero-name h2{margin-right:12px; font-size:36px; line-height:1; color:var(--kt)}
+.hero-name span{font-size:19px; color:var(--dim)}
+.hero-xp{display:flex; align-items:center; padding:6px 18px 0}
+.hero-xp .bar{flex:1; height:24px; border:2px solid var(--kc); background:#fff}
+.hero-xp .bar i{background:var(--kc)}
+.hero-xp .lv{display:flex; align-items:center; justify-content:center; width:44px; height:44px; margin-left:-8px; border-radius:50%; background:#ffc93c;
+  border:3px solid #fffdf4; box-shadow:0 1px 3px rgba(20,35,55,.4); font:800 22px/1 'Baloo 2','Andika',sans-serif; color:#5c3d00}
+.hero-go{display:flex; padding:0 18px; font-size:16px}
+.hero-go > b{margin-right:5px; color:var(--kt)}
+.hero-go > span{margin-left:auto; color:var(--dim)}
+.hero-more{padding:8px 18px 16px}
+.hero h3{margin:8px 0 5px; font:800 23px/1.1 'Baloo 2','Andika',sans-serif}
+.gear,.badges{display:grid; grid-gap:8px; list-style:none}
+.gear{grid-template-columns:repeat(5,minmax(0,1fr))}
+.gear li{padding:6px 4px 5px; border:2px solid var(--kc); border-radius:16px; background:var(--ks); text-align:center; font-size:14px; line-height:1.15}
+.gear li > svg{display:block; width:72px; max-width:100%; height:72px; margin:0 auto 3px}
+.gear li > span{display:block}
+.gear .next,.gear .later{border-color:#d8d1bf; background:#f3f0e8; font-size:17px; color:var(--dim)}
+.gear .next > svg,.gear .later > svg{filter:brightness(0); opacity:.2}
+.gear .next{border:2px dashed var(--kc); background:#fff; color:var(--kt)}
+.gear .next > svg{opacity:.45}
+.gear li i{color:#d9961a}
+.badges{grid-template-columns:repeat(3,minmax(0,1fr))}
+.badges li{position:relative; min-height:78px; padding:7px 9px 6px 76px; border:2px solid #e0d9c7; border-radius:16px; background:#fff}
+.badges .tn{font-size:18px}
+.badges .bar{height:12px; margin:4px 0 2px; border-color:#cfc6b0}
+.medal{position:absolute; top:9px; left:8px; display:flex; align-items:center; justify-content:center; width:60px; height:60px; border-radius:50%;
+  background:var(--in,#f3f0e8); border:6px solid var(--rim,#d8d1bf); font-size:28px; line-height:1}
+.none .medal{border-style:dashed; border-width:3px}
+.none .medal > *{opacity:.45}
+.bronze{--rim:#c07a42; --in:#fbe6d3}
+.silver{--rim:#9aa9b8; --in:#eef3f7}
+.gold{--rim:#eeb422; --in:#fff4cc}
+.rainbow{--in:#fff}
+.rainbow .medal{border-color:#e2574c #eeb422 #3d9b52 #2f7fd8}
+.to-bronze i{background:#c07a42}
+.to-silver i{background:#9aa9b8}
+.to-gold i{background:#eeb422}
+.to-rainbow i,.rainbow .bar i{background:linear-gradient(90deg,#e2574c,#eeb422,#3d9b52,#2f7fd8)}
+@media (max-width:560px){
+  .hero-level{width:88px; height:88px}
+  .hero-level b{top:32px; font-size:30px}
+  .hero-more{padding:6px 10px 12px}
+  .gear{grid-template-columns:repeat(4,minmax(0,1fr)); grid-gap:6px}
+  .gear li > svg{width:56px; height:56px}
+  .badges{grid-template-columns:1fr}
+}
+@media (min-width:561px) and (orientation:landscape){
+  .hero{display:flex; align-items:center; max-width:1280px; background:var(--card)}
+  .hero-me{flex:0 0 42%; align-self:stretch}
+  .hero-more{flex:1; min-width:0}
+}
+@media (min-width:561px) and (max-width:1100px) and (orientation:landscape){
+  .gear li > svg{width:52px; height:52px}
+  .gear li{font-size:13px}
+  .badges{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 /* ---------- other screens ---------- */
 @media (max-width:700px){
   .tn{font-size:17px}

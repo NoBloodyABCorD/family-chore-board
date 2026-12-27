@@ -1,0 +1,42 @@
+{# A child's hero page. Expects: sheet.kid, sheet.hero (services/hero.py). #}
+{% from "_gear.html" import gear_icon %}
+{% set kid, hero = sheet.kid, sheet.hero %}
+<div class="sheet-layer {{ kid.color }}">
+  <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
+  <section class="sheet hero" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="hero-me">
+      <div class="hero-pic">
+        <img src="{{ hero.picture }}" alt="">
+        <div class="hero-level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.600 7.200.900-5.300 5 1.400 7.100L12 17.900l-6.400 3.500L7 14.300l-5.300-5 7.200-.900z"/></svg><b><span class="sr">Level </span>{{ hero.level }}</b></div>
+        <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
+      </div>
+      <div class="hero-name"><h2 id="sheet-title">{{ kid.name }}</h2><span>{{ hero.rank }}</span></div>
+      <div class="hero-xp">
+        <span class="bar"><i style="width:{{ hero.percent }}%"></i></span>
+        <span class="lv">{{ hero.level + 1 }}</span>
+      </div>
+      <p class="hero-go"><b>{{ stars(hero.to_go) }}</b> to level {{ hero.level + 1 }} <span>{{ stars(hero.earned) }} earned ever</span></p>
+      {% if not hero.made %}<p class="hero-go">Ask a grown-up to make your own figure.</p>{% endif %}
+    </div>
+    <div class="hero-more">
+      <h3>My gear</h3>
+      <ul class="gear">
+        {% for g in hero.gear %}
+        <li class="{{ 'got' if g.got else 'next' if g == hero.next else 'later' }}">{{ gear_icon(g.key, kid.color) }}
+          {%- if g.got %}<span>{{ g.name }}</span>{% else %}<span><span class="sr">{{ g.name }} at level</span><i>{{ icon('star') }}</i> {{ g.level }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      <h3>My badges</h3>
+      <ul class="badges">
+        {% for b in hero.badges %}
+        <li class="{{ b.metal or 'none' }}">
+          <span class="medal">{{ icon(b.icon) }}</span>
+          <span class="tn">{{ b.name }}{% if b.metal %}<span class="sr">, {{ b.metal }}</span>{% endif %}</span>
+          <span class="bar{{ ' to-' ~ b.next if b.next }}"><i style="width:{{ b.percent }}%"></i></span>
+          <span class="tm">{{ b.count }}{% if b.next %} / {{ b.target }}{% endif %} {{ b.unit }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+</div>

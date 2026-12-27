@@ -1,20 +1,27 @@
 {# One child's figure in cut paper. Expects: a (color and every part from services/avatar.py), view,
    skin and blush (two colours, also from there).
-   view: face (head and shoulders), or the whole figure in everyday, warm or rain clothes.
+   view: face (head and shoulders), or the whole figure in everyday, warm or rain clothes, or hero: the whole figure
+   in its own small land, wearing the gear named in worn.
    It is shown as a picture, so the paper shadows are drawn once and cost the screen nothing after that. #}
+{% from "_gear.html" import accents, gear_part %}
+{% set worn = worn|default([]) %}
 {% set hair = {'black': '#2b2a30', 'dark': '#4a3026', 'brown': '#76492c', 'sandy': '#b0834f', 'blond': '#ecc566',
   'ginger': '#d9722e', 'auburn': '#96402a', 'silver': '#aab1ba'}[a.haircolor] %}
 {# Clothes: the favourite colour, a darker and a lighter shade of it, and one that goes with it. #}
-{% set main, dark, soft, accent = {
-  'blue': ('#3f8ade','#1f5a9e','#d3e6fa','#ffc845'), 'teal': ('#27a9a4','#12716e','#cbeeec','#ff9a62'),
-  'green': ('#4aa95f','#27713c','#d3efd9','#ffd04f'), 'yellow': ('#f5c22f','#a8780a','#fff1b8','#3f8ade'),
-  'orange': ('#ee9234','#ab5a10','#fde3c4','#2a9d98'), 'red': ('#dd4a41','#96251f','#fbd9d3','#ffcf56'),
-  'pink': ('#dc6cbb','#93327a','#fad9ef','#7f6be0'), 'purple': ('#7a5bd6','#452e94','#e0d6fb','#ff9fc0')}[a.color] %}
+{% set main, dark, soft = {
+  'blue': ('#3f8ade','#1f5a9e','#d3e6fa'), 'teal': ('#27a9a4','#12716e','#cbeeec'),
+  'green': ('#4aa95f','#27713c','#d3efd9'), 'yellow': ('#f5c22f','#a8780a','#fff1b8'),
+  'orange': ('#ee9234','#ab5a10','#fde3c4'), 'red': ('#dd4a41','#96251f','#fbd9d3'),
+  'pink': ('#dc6cbb','#93327a','#fad9ef'), 'purple': ('#7a5bd6','#452e94','#e0d6fb')}[a.color] %}
+{% set accent = accents[a.color] %}
 {% set ink = '#1c1310' if a.skin in ('brown', 'deep') else '#33261f' %}
 {% set gear = view if view in ('warm', 'rain') else 'everyday' %}
-{% set hat = 'warm' if gear == 'warm' else 'cap' if a.extra == 'cap' else '' %}
+{% set hat = 'warm' if gear == 'warm' else 'helmet' if 'helmet' in worn else 'cap' if a.extra == 'cap' else '' %}
+{% set gear_colors = {'main': main, 'dark': dark, 'soft': soft, 'accent': accent} %}
+{# A piece of gear, when it is worn. #}
+{% macro wear(name) %}{% if name in worn %}{% call sheet() %}{{ gear_part(name, gear_colors) }}{% endcall %}{% endif %}{% endmacro %}
 {% macro sheet() %}<g filter="url(#paper)">{{ caller() }}</g>{% endmacro %}
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="{{ '20 29 100 100' if view == 'face' else '0 -24 140 260' }}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="{{ {'face': '20 29 100 100', 'hero': '-130 -22 400 272'}.get(view, '0 -24 140 260') }}">
 <defs>
   <filter id="paper" x="-20%" y="-20%" width="150%" height="150%">
     <feGaussianBlur in="SourceAlpha" stdDeviation="1.3"/><feOffset dx="1.5" dy="2"/>
@@ -22,7 +29,7 @@
     <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>
   {# Fine fibres and a softer colour, like the paper in the landscapes. #}
-  <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+  <filter id="grain" x="-10%" y="-5%" width="120%" height="110%" color-interpolation-filters="sRGB">
     <feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="2" seed="4"/>
     <feColorMatrix values="0 0 0 0 .12  0 0 0 0 .08  0 0 0 0 .05  .2 .2 0 0 -.15"/>
     <feComposite in2="SourceAlpha" operator="in" result="fibre"/>
@@ -32,6 +39,18 @@
   <clipPath id="under-hat"><path d="M-9 68h160v170H-9z"/></clipPath>
   <clipPath id="shirt"><path d="M50 119Q70 111 90 119L94 166Q70 171 46 166Z"/></clipPath>
 </defs>
+{% if view == 'hero' %}
+<g filter="url(#grain)">
+<path fill="#bfe3f5" d="M-130 -22H270V250H-130Z"/>
+{% call sheet() %}<path fill="#fff" d="M-108 34q2-14 16-13 6-14 21-8 10-9 20 3 15-2 15 12 0 6-6 6H-102q-6 0-6 0ZM186 18q1-11 13-10 5-11 17-6 9-7 17 3 12-1 12 9 0 5-5 5H191q-5 0-5-1Z"/>{% endcall %}
+{% call sheet() %}<path fill="#9fcf9a" d="M-130 170Q-70 118 -10 158T120 150Q200 112 270 160V250H-130Z"/>{% endcall %}
+{{ wear('castle') }}
+{{ wear('tower') }}
+{% call sheet() %}<path fill="#6fb866" d="M-130 204Q-30 168 70 196T270 190V250H-130Z"/>{% endcall %}
+{{ wear('dragon') }}
+{{ wear('owl') }}
+</g>
+{% endif %}
 {% if view != 'face' %}<path fill="#142a30" opacity=".38" filter="url(#soft)" d="M44 215H98L128 221Q130 229 112 229H54Q42 226 44 215Z"/>{% endif %}
 <g filter="url(#grain)">
 {% if gear == 'rain' %}
@@ -39,6 +58,9 @@
 <g transform="translate(6 -22)">{% call sheet() %}<path fill="{{ main }}" d="M10 50C14 -8 128 -8 134 50Q123 41 113 50Q103 41 92 50Q81 41 72 50Q61 41 51 50Q41 41 31 50Q20 41 10 50Z"/>
 <path fill="{{ soft }}" d="M51 50C52 28 60 12 72 7C84 12 91 28 92 50Q81 41 72 50Q61 41 51 50Z"/><circle fill="{{ accent }}" cx="72" cy="6" r="3.500"/>{% endcall %}</g>
 {% endif %}
+
+{{ wear('wings') }}
+{{ wear('cape') }}
 
 {# ---------- hair behind the head ---------- #}
 <g{% if hat %} clip-path="url(#under-hat)"{% endif %}>
@@ -64,6 +86,7 @@
 {% call sheet() %}
 {% if gear == 'rain' %}<path fill="{{ accent }}" d="M51 194H69V222H45Q45 212 51 210ZM71 194H89V210Q95 212 95 222H71Z"/>
 {% elif gear == 'warm' %}<path fill="#7a4a2a" d="M51 200H69V222H45Q45 213 51 211ZM71 200H89V211Q95 213 95 222H71Z"/><path fill="#fff6e8" d="M49 197H70V204H49ZM70 197H91V204H70Z"/>
+{% elif 'boots' in worn %}{{ gear_part('boots', gear_colors) }}
 {% else %}<path fill="{{ accent }}" d="M68 222H44Q44 209 58 209H68ZM72 222H96Q96 209 82 209H72Z"/>{% endif %}
 {% endcall %}
 
@@ -93,6 +116,10 @@
 {% elif a.clothes == 'dungarees' %}{% call sheet() %}<path stroke="{{ main }}" stroke-width="6" d="M58 117L60 136M82 117L80 136"/><path fill="{{ main }}" d="M56 133H84L86 150L95 152V170H45V152L54 150Z"/>
 <path fill="{{ dark }}" d="M62 141H78V151Q70 156 62 151Z"/><g fill="{{ accent }}"><circle cx="60" cy="136" r="2.800"/><circle cx="80" cy="136" r="2.800"/></g>{% endcall %}{% endif %}
 {% endif %}
+
+{# ---------- what the hands hold ---------- #}
+{{ wear('wand') }}
+{{ wear('shield') }}
 
 {# ---------- head ---------- #}
 {% call sheet() %}<g fill="{{ skin }}"><circle cx="39" cy="90" r="6.500"/><circle cx="101" cy="90" r="6.500"/><path d="M70 55C91 55 102 69 102 87C102 106 88 118 70 118S38 106 38 87C38 69 49 55 70 55Z"/></g>{% endcall %}
@@ -128,6 +155,7 @@
 {% call sheet() %}<rect fill="{{ accent }}" x="33" y="63" width="74" height="14" rx="7"/>{% endcall %}
 {% call sheet() %}<path fill="{{ accent }}" d="M78 118L92 121L95 151L82 153Z"/><path fill="{{ soft }}" d="M81 140L94 138L95 143L81.500 145Z"/>{% endcall %}
 {% call sheet() %}<path fill="{{ accent }}" d="M44 113Q70 126 96 113Q101 120 96 126Q70 137 44 126Q39 120 44 113Z"/>{% endcall %}
+{% elif hat == 'helmet' %}{{ wear('helmet') }}
 {% elif hat == 'cap' %}
 {% call sheet() %}<path fill="{{ main }}" d="M36 74C32 34 108 34 104 74Z"/><circle fill="{{ dark }}" cx="70" cy="45" r="3.500"/>{% endcall %}
 {% call sheet() %}<path fill="{{ dark }}" d="M58 71Q92 61 120 72Q123 79 114 79Q86 75 58 78Z"/>{% endcall %}

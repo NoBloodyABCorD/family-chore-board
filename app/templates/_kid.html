@@ -2,11 +2,13 @@
 {% from "_face.html" import face %}
 <section class="kid {{ kid.color }}" id="kid-{{ kid.id }}">
   <div class="khead">
-    {{ face(kid) }}
-    <div class="grow">
-      <h2 class="kn">{{ kid.name }}</h2>
-      <div class="ksub">{% if kid.day %}<span class="day">{{ icon(kid.day.icon) }} {{ kid.day.label }}</span> {% endif %}<b>+{{ stars(kid.week) }}</b> <span class="wk">this week</span></div>
-    </div>
+    <a class="me" href="/hero/{{ kid.id }}" hx-get="/hero/{{ kid.id }}" hx-target="#sheet">
+      {{ face(kid) }}
+      <div class="grow">
+        <h2 class="kn">{{ kid.name }}<span class="chev">{{ icon('chevron') }}</span></h2>
+        <div class="ksub">{% if kid.day %}<span class="day">{{ icon(kid.day.icon) }} {{ kid.day.label }}</span> {% endif %}<b>+{{ stars(kid.week) }}</b> <span class="wk">this week</span></div>
+      </div>
+    </a>
     <div class="bank"><b>{{ stars(kid.balance) }}</b><span>to spend</span></div>
   </div>
   <div class="tiles">

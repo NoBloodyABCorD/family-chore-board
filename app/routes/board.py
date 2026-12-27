@@ -10,7 +10,7 @@ from datetime import date
 from flask import Blueprint, Response, abort, current_app, make_response, redirect, render_template, request
 
 from ..services import avatar as figures
-from ..services import board_view, rules, theme
+from ..services import board_view, hero, rules, theme
 from . import current
 
 bp = Blueprint("board", __name__)
@@ -80,6 +80,24 @@ def avatar(view, spec):
     parts = figures.read_spec(spec) or abort(404)
     skin, blush = figures.SKINS[parts["skin"]]
     return Response(render_template("avatar.svg", a=parts, view=view, skin=skin, blush=blush), mimetype="image/svg+xml")
+
+
+@bp.get("/avatar/hero-<int:worn>/<spec>.svg")
+def hero_picture(worn, spec):
+    """A child as a hero, with the first pieces of gear. All in the address, as above."""
+    parts = figures.read_spec(spec)
+    if not parts or worn > len(hero.GEAR):
+        abort(404)
+    skin, blush = figures.SKINS[parts["skin"]]
+    return Response(render_template("avatar.svg", a=parts, view="hero", skin=skin, blush=blush,
+                                    worn=[key for _, key, _ in hero.GEAR[:worn]]), mimetype="image/svg+xml")
+
+
+@bp.get("/hero/<int:child_id>")
+def hero_page(child_id):
+    db, now = current()
+    child = next((c for c in board_view.children(db) if c["id"] == child_id), None) or abort(404)
+    return sheet_or_page(db, now, {"kind": "hero", "kid": child, "hero": hero.page(db, child)})
 
 
 @bp.get("/sheet/close")
