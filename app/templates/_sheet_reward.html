@@ -15,11 +15,11 @@
     </div>
     <form class="pick" method="post" action="/reward/{{ r.id }}/request" hx-post="/reward/{{ r.id }}/request" hx-target="#live" hx-swap="outerHTML">
       {% for c in sheet.choices %}
-      <button class="who {{ c.kid.color }}" name="child_id" value="{{ c.kid.id }}"{% if not c.can_ask %} disabled{% endif %}>
+      <button class="who {{ c.kid.color }}" name="{{ 'back' if c.asked else 'child_id' }}" value="{{ c.kid.id }}"{% if not c.can_ask and not c.asked %} disabled{% endif %}>
         {{ face(c.kid) }}
         <span class="kn">{{ c.kid.name }}</span>
         <span class="bar"><i style="width:{{ c.percent }}%"></i></span>
-        <span class="tm">{% if c.asked %}Waiting for a grown-up…{% elif c.to_go %}{{ stars(c.to_go) }} to go{% else %}has {{ stars(c.has) }}{% endif %}</span>
+        <span class="tm">{% if c.asked %}Waiting for a grown-up… {{ icon('back') }} Tap to take it back{% elif c.to_go %}{{ stars(c.to_go) }} to go{% else %}has {{ stars(c.has) }}{% endif %}</span>
       </button>
       {% endfor %}
     </form>

@@ -61,7 +61,7 @@ def claims(db, child_id: int, now: datetime) -> list[sqlite3.Row]:
     """The quests a child is doing, and those that were done or approved today."""
     today = now.date()
     rows = db.execute(
-        f"""SELECT q.id AS claim_id, t.*, c.status, c.value, c.created_at AS tapped_at, c.decided_at
+        f"""SELECT q.id AS claim_id, t.*, c.status, c.id AS tap_id, c.value, c.created_at AS tapped_at, c.decided_at
             FROM quest_claims q JOIN tasks t ON t.id = q.quest_id
             LEFT JOIN completions c ON c.claim_id = q.id AND c.status <> 'rejected'
             WHERE q.child_id = :child AND q.released_at IS NULL AND (c.id IS NOT NULL OR ({RUNNING}))

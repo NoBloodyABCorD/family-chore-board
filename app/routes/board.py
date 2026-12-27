@@ -206,6 +206,17 @@ def change_quest(action, *args):
     return board_or_home(db, now, "#quests", close_sheet=True)
 
 
+@bp.post("/tap/<int:completion_id>/back")
+def take_back(completion_id):
+    """The second tap on a job that waits for a parent."""
+    db, now = current()
+    try:
+        rules.take_back_tap(db, completion_id, now)
+    except rules.RuleError:
+        pass  # a parent was quicker, or it was a double tap: the board shows how it is
+    return board_or_home(db, now, close_sheet=True)
+
+
 @bp.get("/reward/<int:reward_id>/who")
 def reward(reward_id):
     db, now = current()
@@ -218,7 +229,10 @@ def reward(reward_id):
 def request_reward(reward_id):
     db, now = current()
     try:
-        rules.request_reward(db, reward_id, request.form.get("child_id", type=int), now)
+        if "back" in request.form:
+            rules.take_back_request(db, reward_id, request.form.get("back", type=int), now)
+        else:
+            rules.request_reward(db, reward_id, request.form.get("child_id", type=int), now)
     except rules.RuleError:
         pass
     return board_or_home(db, now, "#shop", close_sheet=True)

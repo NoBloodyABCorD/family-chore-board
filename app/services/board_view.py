@@ -95,7 +95,7 @@ def task_tile(db, row, now) -> dict:
     quick = task.is_quick(today, when)
     tile = {
         "id": row["id"], "title": row["title"], "icon": row["icon"] or "⭐", "routine": False,
-        "state": "open", "quick": quick, "at": None, "note": None, "ended": None,
+        "state": "open", "quick": quick, "at": None, "note": None, "ended": None, "back": None,
         "value": task.value_at(today, when), "later_value": task.points,
         "quick_until": clock(task.quick_until)[0] if quick else None,
         "due": label(task.due) if task.due and not rules.is_skip_day(db, today) else None,
@@ -110,11 +110,12 @@ def task_tile(db, row, now) -> dict:
                      "WHERE c.task_id = ? AND c.on_date = ? AND c.status <> 'rejected'", (row["id"], on)).fetchone()
     if tap:  # the value froze at the tap
         waiting = tap["status"] == "pending"
+        still_open = waiting and when < rules.closes_at(db, task, today)
         if not waiting:
             tile["ended"] = _local(tap["decided_at"] or tap["created_at"], now)
         tile.update(state="pending" if waiting else "done", quick=False, value=tap["value"], choice=tap["choice"],
                     at=label(rules.from_utc(tap["created_at"], now)),
-                    pick=tile["pick"] and waiting and when < rules.closes_at(db, task, today))
+                    pick=tile["pick"] and still_open, back=tap["id"] if still_open else None)
         for choice in tile["choices"]:
             choice["chosen"] = choice["id"] == tap["option_id"]
         return tile
@@ -153,6 +154,8 @@ def quest_tile(row, now) -> dict:
             "value": row["points"] if row["value"] is None else row["value"], "due": None,
             "note": None if row["status"] else f"quest · until {until}" if until else "quest",
             "at": label(rules.from_utc(row["tapped_at"], now)) if row["status"] else None,
+            "back": row["tap_id"] if row["status"] == "pending" and (
+                not row["expires_at"] or row["expires_at"] > rules.to_utc(now - rules.GRACE)) else None,
             "ended": _local(row["decided_at"], now) if done else None}
 
 

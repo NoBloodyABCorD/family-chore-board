@@ -142,7 +142,7 @@ CREATE TABLE completions (                          -- one row per accepted tap
   status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
   created_at TEXT NOT NULL,
   decided_at TEXT,
-  decided_by TEXT CHECK (decided_by IN ('parent','system')),  -- system: paid at the tap, or the child picked another choice
+  decided_by TEXT CHECK (decided_by IN ('parent','system')),  -- system: paid at the tap, or the child took it back or picked another choice
   option_id  INTEGER REFERENCES task_options(id),   -- the choice, for a job with choices
   CHECK ((task_id IS NOT NULL) + (step_id IS NOT NULL) + (claim_id IS NOT NULL) = 1)
 );
@@ -176,7 +176,7 @@ CREATE TABLE ledger (
   delta      INTEGER NOT NULL,
   kind       TEXT NOT NULL CHECK (kind IN ('earn','bonus','quest','penalty','reward','adjustment')),
   reason     TEXT NOT NULL,                         -- title at the time, or the parent's reason
-  ref_type   TEXT CHECK (ref_type IN ('completion','routine','miss','redemption','ledger')),  -- 'ledger' = undoes that manual entry
+  ref_type   TEXT CHECK (ref_type IN ('completion','routine','miss','redemption','ledger')),  -- 'ledger' = undoes that line
   ref_id     INTEGER,
   on_date    TEXT NOT NULL,                         -- local day the stars belong to, not the approval day
   created_at TEXT NOT NULL,

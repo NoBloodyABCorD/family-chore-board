@@ -10,7 +10,7 @@
 <div class="panel item">
   <div class="what">{{ r.reason }}<small>{{ r.when }}</small></div>
   <b class="{{ 'minus' if r.delta < 0 else 'plus' }}">{% if r.delta > 0 %}+{% endif %}{{ stars(r.delta) }}</b>
-  {% if r.can_undo %}<form method="post" action="/admin/ledger/{{ r.id }}/undo"><input type="hidden" name="child" value="{{ chosen.id }}"><button>Undo</button></form>{% endif %}
+  {% if r.undo %}<form method="post" action="{{ r.undo }}"><input type="hidden" name="child" value="{{ chosen.id }}"><button>Undo</button></form>{% endif %}
 </div>
 {% else %}<p class="empty">No stars yet.</p>
 {% endfor %}

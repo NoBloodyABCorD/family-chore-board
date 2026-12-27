@@ -27,6 +27,8 @@
     {% endfor %}
     </form>
     {% if j.state == 'pending' %}
+    <form method="post" action="/tap/{{ j.back }}/back" hx-post="/tap/{{ j.back }}/back" hx-target="#live" hx-swap="outerHTML" hx-sync="#live:replace">
+      <button class="undo">{{ icon('back') }} Not done, take it back</button></form>
     <div class="sheet-foot">Changed? Pick another one until a grown-up says yes.</div>
     {% elif j.quick %}
     <div class="sheet-foot">Each one drops by {{ stars(j.quick_bonus) }} at {{ j.quick_until }}.</div>

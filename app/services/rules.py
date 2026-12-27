@@ -16,7 +16,13 @@ from .scoring import Routine, Task, midnight_after
 # Taps and the missed sweep therefore run this far behind the clock.
 GRACE = timedelta(seconds=60)
 
+# A second tap on a waiting job takes it back. Within this time it is a double tap, and does nothing.
+DOUBLE_TAP = timedelta(seconds=3)
+
 DAY_TYPES = ("school", "daycare", "home")
+
+# For adding up what was earned: leaves out ledger lines (alias l) that a parent undid.
+NOT_UNDONE = "NOT EXISTS (SELECT 1 FROM ledger u WHERE u.ref_type = 'ledger' AND u.ref_id = l.id)"
 
 
 class RuleError(Exception):
@@ -154,8 +160,30 @@ def tap_task(db, task_id: int, on: date, now: datetime, option_id: int | None = 
             db.execute("UPDATE completions SET status = 'rejected', decided_at = ?, decided_by = 'system' "
                        "WHERE task_id = ? AND on_date = ? AND status = 'pending' AND option_id IS NOT ?",
                        (to_utc(now), task_id, on.isoformat(), option_id))
+        elif db.execute("SELECT 1 FROM completions WHERE task_id = ? AND on_date = ? AND status = 'rejected' "
+                        "AND decided_by = 'system' AND decided_at > ?",
+                        (task_id, on.isoformat(), to_utc(now - DOUBLE_TAP))).fetchone():
+            raise RuleError("That was just taken back.")
         return tap(db, row["child_id"], "task_id", task_id, on, rules.value_at(on, effective),
                     not row["requires_approval"], now, option_id)
+
+
+def take_back_tap(db, completion_id: int, now: datetime) -> None:
+    """A child undoes a tap by mistake. Only while it waits for a parent and the job could be tapped again:
+    after the due time it would be lost, so then a parent decides."""
+    with write(db):
+        row = _completion(db, completion_id)
+        if row["task_id"]:
+            task = db.execute("SELECT * FROM tasks WHERE id = ?", (row["task_id"],)).fetchone()
+            on = date.fromisoformat(row["on_date"])
+            _require_open(db, task_rules(task), on, _tap_time(on, now))
+        elif row["expires_at"] and row["expires_at"] <= to_utc(now - GRACE):
+            raise RuleError("The time for this is over.")
+        elif not row["claim_id"]:
+            raise RuleError("Only a job or a quest can be taken back.")
+        if row["option_id"] is None and now - from_utc(row["created_at"], now) < DOUBLE_TAP:
+            raise RuleError("That was a double tap.")
+        _decide(db, completion_id, "rejected", now, "child")
 
 
 def tap_step(db, step_id: int, child_id: int, on: date, now: datetime) -> int:
@@ -187,8 +215,9 @@ def tap(db, child_id, column, item_id, on, value, auto, now, option_id=None) -> 
 
 def _completion(db, completion_id: int) -> sqlite3.Row:
     row = db.execute(
-        """SELECT c.*, COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, s.routine_id
-           FROM completions c LEFT JOIN quest_claims q ON q.id = c.claim_id
+        """SELECT c.*, k.name, COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, s.routine_id, t.expires_at
+           FROM completions c JOIN children k ON k.id = c.child_id
+           LEFT JOIN quest_claims q ON q.id = c.claim_id
            LEFT JOIN tasks t ON t.id = COALESCE(c.task_id, q.quest_id)
            LEFT JOIN task_options o ON o.id = c.option_id
            LEFT JOIN routine_steps s ON s.id = c.step_id
@@ -198,9 +227,13 @@ def _completion(db, completion_id: int) -> sqlite3.Row:
     return row
 
 
-def approve(db, completion_id: int, now: datetime) -> None:
+def approve(db, completion_id: int, now: datetime) -> sqlite3.Row:
+    """Returns the tap, with the child's name and the job's title."""
     with write(db):
-        _approve(db, _completion(db, completion_id), now, "parent")
+        row = _completion(db, completion_id)
+        _approve(db, row, now, "parent")
+        _take_kept_stars(db, row, now)
+    return row
 
 
 def reject(db, completion_id: int, now: datetime) -> None:
@@ -213,6 +246,39 @@ def reject(db, completion_id: int, now: datetime) -> None:
             on = date.fromisoformat(row["on_date"])
             if fits_day(db, task, task["child_id"], on) and _naive(now - GRACE) >= closes_at(db, task_rules(task), on):
                 _record_miss(db, task["id"], on, now)
+
+
+def undo_approval(db, completion_id: int, now: datetime) -> tuple[int, int]:
+    """Take the stars back and put the tap in front of the parents again, with the value it had.
+
+    The stars leave the family goal in full. The balance loses at most what the child still has.
+    Returns the stars paid and the stars taken back."""
+    with write(db):
+        row = db.execute("SELECT * FROM completions WHERE id = ? AND status = 'approved' AND step_id IS NULL",
+                         (completion_id,)).fetchone()
+        if row is None:
+            raise RuleError("That one was already undone.")
+        _decide(db, completion_id, "rejected", now, "parent")
+        # A copy, because the ledger pays each tap only once.
+        db.execute("INSERT INTO completions (child_id, task_id, claim_id, on_date, value, created_at, option_id) "
+                   "SELECT child_id, task_id, claim_id, on_date, value, created_at, option_id FROM completions WHERE id = ?",
+                   (completion_id,))
+        return _cancel(db, _entry(db, "completion", completion_id), now)
+
+
+def _take_kept_stars(db, tap, now) -> None:
+    """When an undone approval is given again, the child has the stars that were already spent by then.
+    Only for the same tap: a child who does the job again gets all the stars on the tile."""
+    kept, undo_id = db.execute(
+        """SELECT COALESCE(SUM(l.delta + u.delta + COALESCE(again.delta, 0)), 0), MAX(u.id)
+           FROM completions c JOIN ledger l ON l.ref_type = 'completion' AND l.ref_id = c.id
+           JOIN ledger u ON u.ref_type = 'ledger' AND u.ref_id = l.id
+           LEFT JOIN ledger again ON again.ref_type = 'ledger' AND again.ref_id = u.id
+           WHERE c.status = 'rejected' AND c.child_id = :child_id AND c.task_id IS :task_id AND c.claim_id IS :claim_id
+             AND c.on_date = :on_date AND c.created_at = :created_at""", dict(tap)).fetchone()
+    if kept:
+        _post(db, tap["child_id"], -kept, "adjustment", f"Kept from before: {tap['title']}", "ledger", undo_id,
+              tap["on_date"], now, "system")
 
 
 def _decide(db, completion_id, status, now, by) -> None:
@@ -413,12 +479,24 @@ def undo_adjustment(db, ledger_id: int, now: datetime) -> None:
         if row is None or db.execute("SELECT 1 FROM ledger WHERE ref_type = 'ledger' AND ref_id = ?",
                                      (ledger_id,)).fetchone():
             raise RuleError("That entry cannot be undone.")
-        give = max(-row["delta"], -balance(db, row["child_id"]))
-        # Not _post(): a 0 row is kept here, because it is what marks the entry as undone.
-        db.execute(
-            "INSERT INTO ledger (child_id, delta, kind, reason, ref_type, ref_id, on_date, created_at, created_by) "
-            "VALUES (?, ?, 'adjustment', ?, 'ledger', ?, ?, ?, 'parent')",
-            (row["child_id"], give, f"Undone: {row['reason']}", ledger_id, row["on_date"], to_utc(now)))
+        _cancel(db, row, now)
+
+
+def _entry(db, ref_type: str, ref_id: int) -> sqlite3.Row | None:
+    return db.execute("SELECT * FROM ledger WHERE ref_type = ? AND ref_id = ?", (ref_type, ref_id)).fetchone()
+
+
+def _cancel(db, row, now) -> tuple[int, int]:
+    """The line that undoes a ledger line. Returns the stars that line gave, and the stars now taken back."""
+    if row is None:  # a job worth 0 stars has no line
+        return 0, 0
+    give = max(-row["delta"], -balance(db, row["child_id"]))
+    # Not _post(): a 0 row is kept here, because it is what marks the entry as undone.
+    db.execute(
+        "INSERT INTO ledger (child_id, delta, kind, reason, ref_type, ref_id, on_date, created_at, created_by) "
+        "VALUES (?, ?, 'adjustment', ?, 'ledger', ?, ?, ?, 'parent')",
+        (row["child_id"], give, f"Undone: {row['reason']}", row["id"], row["on_date"], to_utc(now)))
+    return row["delta"], -give
 
 
 # Rewards -----------------------------------------------------------------------------
@@ -442,10 +520,18 @@ def request_reward(db, reward_id: int, child_id: int, now: datetime) -> None:
                    "ON CONFLICT DO NOTHING", (child_id, reward_id, reward["cost"], to_utc(now)))
 
 
-def decide_reward(db, redemption_id: int, approved: bool, now: datetime) -> None:
+def take_back_request(db, reward_id: int, child_id: int, now: datetime) -> None:
+    """A child no longer wants a reward that still waits for a parent."""
+    db.execute("UPDATE redemptions SET status = 'declined', decided_at = ? "
+               "WHERE reward_id = ? AND child_id = ? AND status = 'pending'", (to_utc(now), reward_id, child_id))
+
+
+def decide_reward(db, redemption_id: int, approved: bool, now: datetime) -> sqlite3.Row:
+    """Returns the request, with the child's name and the reward's title."""
     with write(db):
         row = db.execute(
-            "SELECT d.*, r.title FROM redemptions d JOIN rewards r ON r.id = d.reward_id "
+            "SELECT d.*, r.title, k.name FROM redemptions d JOIN rewards r ON r.id = d.reward_id "
+            "JOIN children k ON k.id = d.child_id "
             "WHERE d.id = ? AND d.status = 'pending'", (redemption_id,)).fetchone()
         if row is None:
             raise RuleError("That one was already decided.")
@@ -456,10 +542,20 @@ def decide_reward(db, redemption_id: int, approved: bool, now: datetime) -> None
                   now.date().isoformat(), now, "parent")
         db.execute("UPDATE redemptions SET status = ?, decided_at = ? WHERE id = ?",
                    ("approved" if approved else "declined", to_utc(now), redemption_id))
+    return row
 
 
-# A ledger line l that no later line cancels.
-NOT_UNDONE = "NOT EXISTS (SELECT 1 FROM ledger u WHERE u.ref_type = 'ledger' AND u.ref_id = l.id)"
+def undo_reward(db, redemption_id: int, now: datetime) -> None:
+    """Give the stars back and let the request wait again, unless the child has already asked anew."""
+    with write(db):
+        cursor = db.execute("UPDATE redemptions SET status = 'declined', decided_at = ? WHERE id = ? AND status = 'approved'",
+                            (to_utc(now), redemption_id))
+        if not cursor.rowcount:
+            raise RuleError("That one was already undone.")
+        db.execute("INSERT INTO redemptions (child_id, reward_id, cost, requested_at, note) "
+                   "SELECT child_id, reward_id, cost, requested_at, note FROM redemptions WHERE id = ? "
+                   "ON CONFLICT DO NOTHING", (redemption_id,))
+        _cancel(db, _entry(db, "redemption", redemption_id), now)
 
 
 # Totals ------------------------------------------------------------------------------
@@ -476,8 +572,8 @@ def week_stars(db, child_id: int, now: datetime) -> int:
     """Stars earned this week. Manual points and deductions are left out."""
     start = week_start(now.date(), int(get_setting(db, "week_start", "5")))
     return db.execute(
-        "SELECT COALESCE(SUM(delta), 0) FROM ledger WHERE child_id = ? AND on_date >= ? "
-        "AND kind IN ('earn','bonus','quest')", (child_id, start.isoformat())).fetchone()[0]
+        "SELECT COALESCE(SUM(delta), 0) FROM ledger l WHERE child_id = ? AND on_date >= ? "
+        f"AND kind IN ('earn','bonus','quest') AND {NOT_UNDONE}", (child_id, start.isoformat())).fetchone()[0]
 
 
 # Family goal ---------------------------------------------------------------------------
@@ -502,13 +598,12 @@ def goal_tiers(goal) -> list[dict]:
 
 def goal_progress(db, goal) -> int:
     """Jobs and manual awards less missed jobs, for all children. Spending and manual
-    deductions are not counted, and an award that was undone does not count at all."""
+    deductions are not counted, and whatever was undone does not count at all."""
     total = db.execute(
-        """SELECT COALESCE(SUM(l.delta), 0) FROM ledger l
-           WHERE l.on_date BETWEEN ? AND ?
+        f"""SELECT COALESCE(SUM(l.delta), 0) FROM ledger l
+           WHERE l.on_date BETWEEN ? AND ? AND {NOT_UNDONE}
              AND (l.kind IN ('earn','bonus','quest','penalty')
-                  OR (l.kind = 'adjustment' AND l.delta > 0 AND l.ref_type IS NULL
-                      AND NOT EXISTS (SELECT 1 FROM ledger u WHERE u.ref_type = 'ledger' AND u.ref_id = l.id)))""",
+                  OR (l.kind = 'adjustment' AND l.delta > 0 AND l.ref_type IS NULL))""",
         (goal["starts_on"], goal["ends_on"])).fetchone()[0]
     return max(0, total)
 

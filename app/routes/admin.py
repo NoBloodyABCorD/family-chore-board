@@ -111,12 +111,14 @@ def logout():
 
 # Front page: what is waiting -------------------------------------------------------
 
-def act(action, *args, done: str | None = None):
-    """Run one rule and go back to the front page, with the reason if it was refused."""
+def act(action, *args, done: str | None = None, undo: str | None = None):
+    """Run one rule and go back to the front page, with the reason if it was refused, or a button to undo it."""
     db, now = current()
     try:
-        action(db, *args, now)
-        if done:
+        row = action(db, *args, now)
+        if undo:
+            flash({"text": f"Approved for {row['name']}: {row['title']}", "undo": undo}, "undo")
+        elif done:
             flash(done)
     except RuleError as error:
         flash(str(error), "error")
@@ -205,7 +207,19 @@ def is_late(db, tap, now) -> bool:
 
 @bp.post("/approve/<int:completion_id>")
 def approve(completion_id):
-    return act(rules.approve, completion_id)
+    return act(rules.approve, completion_id, undo=url_for("admin.undo_approval", completion_id=completion_id))
+
+
+@bp.post("/approve/<int:completion_id>/undo")
+def undo_approval(completion_id):
+    db, now = current()
+    try:
+        paid, taken = rules.undo_approval(db, completion_id, now)
+        flash("Undone. The job is waiting for you again." + (
+            f" {paid - taken} of its {paid} stars were already spent, so {taken or 'none'} came off." if taken < paid else ""))
+    except RuleError as error:
+        flash(str(error), "error")
+    return redirect(url_for("admin.index"))
 
 
 @bp.post("/reject/<int:completion_id>")
@@ -215,7 +229,13 @@ def reject(completion_id):
 
 @bp.post("/redemption/<int:redemption_id>/<any(approve, decline):choice>")
 def decide_reward(redemption_id, choice):
-    return act(rules.decide_reward, redemption_id, choice == "approve")
+    undo = url_for("admin.undo_reward", redemption_id=redemption_id) if choice == "approve" else None
+    return act(rules.decide_reward, redemption_id, choice == "approve", undo=undo)
+
+
+@bp.post("/redemption/<int:redemption_id>/undo")
+def undo_reward(redemption_id):
+    return act(rules.undo_reward, redemption_id, done="Undone. The stars are back and the request is waiting for you again.")
 
 
 @bp.post("/miss/<int:miss_id>/forgive")
@@ -350,12 +370,25 @@ def ledger():
     db, now = current()
     kids = board_view.children(db)
     chosen = next((k for k in kids if k["id"] == request.args.get("child", type=int)), kids[0] if kids else None)
-    rows = chosen and [dict(row, when=when(row["created_at"], now)) for row in db.execute(
-        """SELECT l.*, l.kind = 'adjustment' AND l.ref_type IS NULL AND NOT EXISTS
-                  (SELECT 1 FROM ledger u WHERE u.ref_type = 'ledger' AND u.ref_id = l.id) AS can_undo
-           FROM ledger l WHERE l.child_id = ? ORDER BY l.id DESC LIMIT 200""", (chosen["id"],))]
+    rows = chosen and [dict(row, when=when(row["created_at"], now), undo=undo_address(row)) for row in db.execute(
+        f"""SELECT l.*, {rules.NOT_UNDONE} AS stands, c.step_id FROM ledger l
+           LEFT JOIN completions c ON l.ref_type = 'completion' AND c.id = l.ref_id
+           WHERE l.child_id = ? ORDER BY l.id DESC LIMIT 200""", (chosen["id"],))]
     return render_template("admin/ledger.html", kids=kids, chosen=chosen, rows=rows or [],
                            balance=chosen and rules.balance(db, chosen["id"]))
+
+
+def undo_address(line) -> str | None:
+    """Where to undo a line of the history: stars given by hand, an approved job or an approved reward."""
+    if not line["stands"]:
+        return None
+    if line["ref_type"] is None:
+        return url_for("admin.undo", ledger_id=line["id"])
+    if line["ref_type"] == "completion" and not line["step_id"]:
+        return url_for("admin.undo_approval", completion_id=line["ref_id"])
+    if line["ref_type"] == "redemption":
+        return url_for("admin.undo_reward", redemption_id=line["ref_id"])
+    return None
 
 
 @bp.post("/ledger/<int:ledger_id>/undo")

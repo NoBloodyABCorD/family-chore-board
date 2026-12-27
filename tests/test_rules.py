@@ -337,6 +337,84 @@ def test_undo_works_once_and_takes_at_most_what_is_left(house):
         rules.undo_adjustment(house.db, award, at(12))
 
 
+def test_an_undone_approval_waits_again_and_can_be_decided_anew(house):
+    house.now = at(17)
+    room = house.task(1, **ROOM)
+    tap = rules.tap_task(house.db, room, DAY, at(17, 42))
+    rules.approve(house.db, tap, at(18, 30))
+    assert rules.undo_approval(house.db, tap, at(18, 40)) == (15, 15)
+    assert (house.balance(1), house.goal(at(19)), rules.week_stars(house.db, 1, at(19))) == (0, 0, 0)
+    assert tile(house, room, at(18, 41))["state"] == "pending"
+    with pytest.raises(RuleError):
+        rules.undo_approval(house.db, tap, at(18, 42))
+    again = house.scalar("SELECT id FROM completions WHERE status = 'pending'")
+    rules.approve(house.db, again, at(18, 50))
+    assert (house.balance(1), house.goal(at(19)), rules.week_stars(house.db, 1, at(19))) == (15, 15, 15)
+    rules.undo_approval(house.db, again, at(18, 55))
+    rules.reject(house.db, house.scalar("SELECT id FROM completions WHERE status = 'pending'"), at(19))
+    assert (tile(house, room, at(19))["state"], house.balance(1)) == ("open", 0)
+
+
+def test_undoing_an_approval_keeps_the_choice(house):
+    meal, _, some = house.meal()
+    tap = rules.tap_task(house.db, meal, DAY, at(17), some)
+    rules.approve(house.db, tap, at(18))
+    rules.undo_approval(house.db, tap, at(18, 1))
+    assert tile(house, meal, at(18, 2))["choice"] == "Ate some"
+
+
+def test_undoing_an_approval_after_its_stars_were_spent(house):
+    """The goal loses all 20 and the child the 5 that are left. Approving the same tap again puts it back exactly."""
+    house.earn(1, 20, at(9))
+    rules.request_reward(house.db, 1, 1, at(10))
+    rules.decide_reward(house.db, 1, True, at(10))
+    for tap in (1, 2, 3):
+        assert rules.undo_approval(house.db, tap, at(11)) == (20, 5)
+        assert (house.balance(1), house.goal(at(11))) == (0, 0)
+        rules.approve(house.db, tap + 1, at(12))
+        assert (house.balance(1), house.goal(at(12))) == (5, 20)
+
+
+def test_a_job_done_again_after_an_undo_pays_in_full(house):
+    job = house.task(1, 20)
+    rules.approve(house.db, rules.tap_task(house.db, job, DAY, at(9)), at(9))
+    rules.request_reward(house.db, 1, 1, at(10))
+    rules.decide_reward(house.db, 1, True, at(10))
+    rules.undo_approval(house.db, 1, at(11))
+    rules.reject(house.db, 2, at(11))
+    rules.approve(house.db, rules.tap_task(house.db, job, DAY, at(12)), at(12))
+    assert (house.balance(1), house.goal(at(12))) == (20, 20)
+
+
+def test_an_undone_reward_gives_the_stars_back_and_waits_again(house):
+    house.earn(1, 20, at(9))
+    rules.request_reward(house.db, 1, 1, at(10))
+    rules.decide_reward(house.db, 1, True, at(10))
+    rules.undo_reward(house.db, 1, at(11))
+    assert (house.balance(1), house.goal(at(11)), rules.available(house.db, 1)) == (20, 20, 5)
+    with pytest.raises(RuleError):
+        rules.undo_reward(house.db, 1, at(11))
+    rules.decide_reward(house.db, 2, True, at(12))
+    assert house.balance(1) == 5
+    house.earn(1, 20, at(12))
+    rules.request_reward(house.db, 1, 1, at(13))  # asked again before the undo: one request is enough
+    rules.undo_reward(house.db, 2, at(13))
+    assert (house.balance(1), house.scalar("SELECT COUNT(*) FROM redemptions WHERE status = 'pending'")) == (40, 1)
+
+
+def test_undoing_an_approval_that_paid_nothing(house):
+    tap = rules.tap_task(house.db, house.task(1, 0), DAY, at(9))
+    rules.approve(house.db, tap, at(9))
+    assert rules.undo_approval(house.db, tap, at(10)) == (0, 0)
+    assert house.scalar("SELECT COUNT(*) FROM completions WHERE status = 'pending'") == 1
+
+
+def test_a_routine_step_is_not_an_approval(house):
+    _, steps = house.bedtime()
+    with pytest.raises(RuleError):
+        rules.undo_approval(house.db, rules.tap_step(house.db, steps[0], 1, DAY, at(9)), at(10))
+
+
 def test_undoing_an_award_that_is_already_spent_is_still_recorded(house):
     rules.adjust(house.db, 1, 5, "Mistake", at(9))
     rules.adjust(house.db, 1, -5, "Other", at(10))
@@ -530,3 +608,47 @@ def test_a_miss_forgiven_by_a_day_off_stays_away(house):
     on_board(house, at(17, 5))
     rules.add_skip_day(house.db, DAY, "", at(18))
     assert on_board(house, at(18, 1)) == ([], ["Dishes"])
+
+
+# Taking back a tap
+
+def test_a_second_tap_takes_a_waiting_job_back(house):
+    room = house.task(1, **ROOM)
+    tap = rules.tap_task(house.db, room, DAY, at(17, 42))
+    with pytest.raises(RuleError, match="double"):
+        rules.take_back_tap(house.db, tap, at(17, 42, second=1))
+    assert tile(house, room, at(17, 43))["back"] == tap
+    rules.take_back_tap(house.db, tap, at(17, 43))
+    with pytest.raises(RuleError):  # the other half of a double tap
+        rules.tap_task(house.db, room, DAY, at(17, 43, second=1))
+    assert tile(house, room, at(17, 43))["state"] == "open"
+    rules.tap_task(house.db, room, DAY, at(18, 5))
+    assert tile(house, room, at(18, 5))["value"] == 10  # worth what it is worth now
+
+
+def test_a_tap_is_not_taken_back_once_a_parent_decided_or_the_time_is_up(house):
+    room, other = house.task(1, **ROOM), house.task(1, **ROOM)
+    tap = rules.tap_task(house.db, room, DAY, at(17))
+    rules.approve(house.db, tap, at(17, 1))
+    with pytest.raises(RuleError, match="already decided"):
+        rules.take_back_tap(house.db, tap, at(17, 2))
+    assert (house.balance(1), tile(house, room, at(17, 2))["back"]) == (15, None)
+    late = rules.tap_task(house.db, other, DAY, at(19))
+    assert tile(house, other, at(20, 5))["back"] is None
+    with pytest.raises(RuleError, match="over"):
+        rules.take_back_tap(house.db, late, at(20, 5))
+    assert tile(house, other, at(20, 5))["state"] == "pending"
+
+
+def test_a_job_taken_back_is_missed_when_it_is_not_done(house):
+    art = house.task(2, **ART)
+    rules.take_back_tap(house.db, rules.tap_task(house.db, art, DAY, at(15)), at(15, 1))
+    rules.sweep(house.db, at(16, 5))
+    assert tile(house, art, at(16, 5))["state"] == "missed"
+
+
+def test_a_choice_can_be_taken_back(house):
+    meal, everything, some = house.meal()
+    rules.take_back_tap(house.db, rules.tap_task(house.db, meal, DAY, at(17), some), at(17, second=1))
+    assert tile(house, meal, at(17))["choice"] is None
+    rules.tap_task(house.db, meal, DAY, at(17), everything)

@@ -82,6 +82,30 @@ def test_reward_request_reaches_the_parents(house, client):
     assert [r["child_id"] for r in house.db.execute("SELECT * FROM redemptions")] == [1]
 
 
+def test_children_take_back_a_job_and_a_request(house, client):
+    job, on = house.task(1), DAY.isoformat()
+    board = text(client.post(f"/tap/task/{job}", data={"on": on}, headers=HTMX))
+    assert 'hx-post="/tap/1/back"' in board
+    assert "Waiting for a grown-up" in text(client.post("/tap/1/back", headers=HTMX))  # a double tap
+    house.now = at(17, 1)
+    assert "Waiting for a grown-up" not in text(client.post("/tap/1/back", headers=HTMX))
+    assert client.post("/tap/1/back").status_code == 303
+
+    meal, _, some = house.meal()
+    client.post(f"/tap/task/{meal}", data={"on": on, "option": some})
+    assert 'action="/tap/2/back"' in text(client.get(f"/job/{meal}"))
+    client.post("/tap/2/back")
+    assert house.scalar("SELECT COUNT(*) FROM completions WHERE status = 'pending'") == 0
+
+    house.earn(1, 20, at(16))
+    client.post("/reward/1/request", data={"child_id": 1})
+    assert 'name="back" value="1"' in text(client.get("/reward/1/who"))
+    client.post("/reward/1/request", data={"back": 1})
+    assert "Otis asked" not in text(client.get("/")) and rules.available(house.db, 1) == 20
+    client.post("/reward/1/request", data={"child_id": 1})
+    assert "Otis asked" in text(client.get("/"))
+
+
 def test_titles_are_escaped(house, client):
     house.task(1, title="<script>alert(1)</script>", icon="<b>")
     page = text(client.get("/"))
@@ -196,9 +220,28 @@ def test_parents_approve_award_and_undo(house, parent):
     parent.post("/admin/adjust", data={"child_id": 1, "stars": "3", "reason": "Shouting", "sign": "minus"})
     assert house.balance(1) == 8
     page = text(parent.get("/admin/ledger?child=1"))
-    assert page.count(">Undo<") == 2
+    assert page.count(">Undo<") == 4  # each line, and the message about the approval
     parent.post("/admin/ledger/2/undo", data={"child": 1})
     assert house.balance(1) == 7
+
+
+def test_an_approval_can_be_undone_right_away_or_from_the_history(house, parent):
+    rules.tap_task(house.db, house.task(1, title="Fold <socks>"), DAY, at(17))
+    page = text(parent.post("/admin/approve/1", follow_redirects=True))
+    assert "Approved for Otis: Fold &lt;socks&gt;" in page and 'action="/admin/approve/1/undo"' in page
+    page = text(parent.post("/admin/approve/1/undo", follow_redirects=True))
+    assert "waiting for you again" in page and "/admin/approve/2" in page and house.balance(1) == 0
+    parent.post("/admin/approve/2")
+    rules.adjust(house.db, 1, -4, "Spilled", at(17))
+    assert 'action="/admin/approve/2/undo"' in text(parent.get("/admin/ledger?child=1"))
+    assert "4 of its 10 stars were already spent, so 6 came off." in text(
+        parent.post("/admin/approve/2/undo", follow_redirects=True))
+    house.earn(1, 15, at(17))
+    rules.request_reward(house.db, 1, 1, at(17))
+    page = text(parent.post("/admin/redemption/1/approve", follow_redirects=True))
+    assert "Approved for Otis: Game time" in page and house.balance(1) == 0
+    parent.post("/admin/redemption/1/undo")
+    assert house.balance(1) == 15 and "/admin/redemption/2/approve" in text(parent.get("/admin"))
 
 
 def picked_child(page):

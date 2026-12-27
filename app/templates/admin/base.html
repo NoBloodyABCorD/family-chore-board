@@ -22,7 +22,11 @@
 {% endblock %}
 <main>
   {% for category, message in get_flashed_messages(with_categories=true) %}
+  {% if category == "undo" %}
+  <div class="flash undo" role="status"><span>{{ message.text }}</span><form method="post" action="{{ message.undo }}"><button>Undo</button></form></div>
+  {% else %}
   <p class="flash {{ category }}" role="status">{{ message }}</p>
+  {% endif %}
   {% endfor %}
   {% block main %}{% endblock %}
 </main>
