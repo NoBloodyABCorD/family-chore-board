@@ -86,7 +86,7 @@ body.weather-storm {--top:url(../../img/themes/top-storm.webp);  --big:url(../..
 .season-spring.weather-wind{--moving:url(../../img/themes/spring-tree.webp); --foot:25.3% 71.6%; --blown:url(../../img/themes/blow-spring.webp)}
 .season-summer.weather-wind{--moving:url(../../img/themes/summer-tree.webp); --foot:23.9% 69.9%; --blown:url(../../img/themes/blow-summer.webp)}
 .season-autumn.weather-wind{--moving:url(../../img/themes/autumn-tree.webp); --foot:27.1% 68%; --blown:url(../../img/themes/blow-autumn.webp)}
-.season-winter.weather-wind{--moving:url(../../img/themes/winter-tree.webp); --foot:16.6% 61.8%; --blown:url(../../img/themes/blow-winter.webp)}
+.season-winter.weather-wind{--moving:url(../../img/themes/winter-tree.webp); --foot:25.3% 72.2%; --blown:url(../../img/themes/blow-winter.webp)}
 body.weather-wind{--tree:none; --big:none}
 .weather-wind::before{content:''; position:fixed; z-index:-1; top:-240px; right:0; bottom:0; left:-1080px; pointer-events:none; opacity:0;
   background:var(--blown) 0 0/360px 240px}
