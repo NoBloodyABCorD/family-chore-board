@@ -1,0 +1,17 @@
+{% extends "admin/base.html" %}
+{% from "_icons.html" import icon, stars %}
+{% block title %}Quests{% endblock %}
+{% block main %}
+<h1>Quests</h1>
+<div class="tabs"><a href="/admin/tasks">Jobs</a><a href="/admin/tasks/quests" aria-current="page">Quests</a></div>
+<p>Extra jobs a child can pick from the board. Skipping one never costs stars.</p>
+<p><a class="button go" href="/admin/tasks/quests/new">Add a quest</a> <a class="button" href="/admin/tasks/badges">Badges</a></p>
+{% for q in quests %}
+<div class="panel item{% if not q.active or q.over %} off{% endif %}">
+  <div class="what">{{ icon(q.icon or '⭐') }} <b>{{ q.title }}</b> {{ stars(q.points) }}
+    <small>{{ q.who or "nobody took it yet" }}{% if q.badge %} · badge: {{ q.badge }}{% endif %}{% if q.max_takers > 1 %} · every child can do it{% endif %}{% if q.last %} · last day {{ q.last }}{% endif %}{% if not q.active %} · switched off{% endif %}</small></div>
+  <div class="actions"><a class="button" href="/admin/tasks/quests/{{ q.id }}">Edit</a><a class="button" href="/admin/tasks/quests/new?copy={{ q.id }}">Offer again</a></div>
+</div>
+{% else %}<p class="empty">No quests yet.</p>
+{% endfor %}
+{% endblock %}

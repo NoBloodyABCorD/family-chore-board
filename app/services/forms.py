@@ -1,9 +1,9 @@
 """Reads, checks and saves the job and routine forms."""
 
-from datetime import date, time
+from datetime import date, datetime, time, timedelta
 
 from ..db import write
-from .rules import DAY_TYPES, to_utc
+from .rules import DAY_TYPES, from_utc, to_utc
 from .scoring import Routine, Task
 
 MAX_STARS = 1000
@@ -245,3 +245,81 @@ class RoutineForm(Form):
             db.executemany("INSERT INTO routine_children (routine_id, child_id) "
                            "SELECT ?, id FROM children WHERE id = ?", [(routine_id, c) for c in v["children"]])
             self.save_rows(db, "routine_steps", "routine_id", routine_id, v["steps"])
+
+
+def last_day(expires_at: str, now) -> date:
+    """A quest expires at the midnight after its last day."""
+    return (from_utc(expires_at, now) - timedelta(seconds=1)).date()
+
+
+class QuestForm(Form):
+    EVERY_CHILD = 1000  # max_takers when each child can do it once
+
+    @classmethod
+    def blank(cls):
+        return cls({"title": "", "icon": "", "points": 10, "category": None, "max_takers": 1, "last_day": None,
+                    "requires_approval": 1, "active": 1})
+
+    @classmethod
+    def load(cls, quest, now):
+        return cls({**dict(quest), "icon": quest["icon"] or "",
+                    "last_day": quest["expires_at"] and last_day(quest["expires_at"], now).isoformat()})
+
+    @classmethod
+    def read(cls, data, now, new):
+        form = cls({})
+        form.values = {
+            "title": form.text(data, "title", "The name", 60), "icon": data.get("icon", "").strip()[:16],
+            "points": form.stars(data.get("points"), "Stars"), "category": data.get("category", "")[:40] or None,
+            "max_takers": cls.EVERY_CHILD if data.get("takers") == "every" else 1, "last_day": None,
+            "requires_approval": int("requires_approval" in data), "active": int("active" in data or new),
+        }
+        if data.get("last_day"):
+            try:
+                form.values["last_day"] = date.fromisoformat(data["last_day"]).isoformat()
+            except ValueError:
+                form.errors.append("Choose a date.")
+        return form
+
+    def save(self, db, quest_id: int | None, now) -> None:
+        row = {c: self.values[c] for c in ("title", "points", "category", "max_takers", "requires_approval", "active")}
+        row["icon"] = self.values["icon"] or None
+        last = self.values["last_day"]
+        row["expires_at"] = last and to_utc(datetime.combine(date.fromisoformat(last) + timedelta(days=1), time(), now.tzinfo))
+        with write(db):
+            if quest_id is None:
+                row |= {"kind": "quest", "active_from": to_utc(now)}
+                db.execute(f"INSERT INTO tasks ({', '.join(row)}) VALUES ({', '.join(':' + c for c in row)})", row)
+            else:
+                db.execute(f"UPDATE tasks SET {', '.join(f'{c} = :{c}' for c in row)} WHERE id = :id", row | {"id": quest_id})
+
+
+class BadgeForm(Form):
+    """All badges for quests at once. The number of a row is how many quests win the badge."""
+
+    @classmethod
+    def load(cls, db):
+        rows = db.execute("SELECT id, name AS title, icon, threshold AS points FROM badges ORDER BY id")
+        return cls({"badges": cls.padded([dict(r, icon=r["icon"] or "") for r in rows])})
+
+    @classmethod
+    def read(cls, data):
+        form = cls({})
+        rows = form.rows(data, "badge", "The number of quests")
+        form.values = {"badges": cls.padded(rows)}
+        if any(not r["points"] for r in rows) and not form.errors:
+            form.errors.append("A badge needs at least 1 quest.")
+        return form
+
+    def save(self, db) -> None:
+        """A removed badge is deleted: what a child has done is counted from the quests themselves."""
+        rows = [r for r in self.values["badges"] if r["title"]]
+        with write(db):
+            kept = [r["id"] for r in rows if r["id"]]
+            db.execute(f"DELETE FROM badges WHERE id NOT IN ({', '.join('?' * len(kept))})", kept)
+            for r in rows:
+                values = (r["title"], r["icon"] or None, r["points"])
+                if not r["id"] or not db.execute("UPDATE badges SET name = ?, icon = ?, threshold = ? WHERE id = ?",
+                                                 (*values, r["id"])).rowcount:
+                    db.execute("INSERT INTO badges (name, icon, threshold, category) "
+                               "VALUES (?, ?, ?, 'badge-' || lower(hex(randomblob(4))))", values)

@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 from ..db import get_setting
-from . import rules
+from . import quests, rules
 
 LINGER = timedelta(seconds=60)  # a finished or expired tile stays this long, then fades from the board
 DAY_ICONS = {"school": "🎒", "daycare": "🐻", "home": "🏠"}
@@ -36,6 +36,7 @@ def board(db, now: datetime) -> dict:
         "day_label": day_label(now.date()), "clock": time, "clock_ampm": ampm,
         "on": now.date().isoformat(), "skip_day": rules.is_skip_day(db, now.date()),
         "goals": [_goal(db, g, now) for g in rules.running_goals(db, now)], "kids": kids(db, now), "rewards": _rewards(db),
+        "quests": [dict(q, last=q["until"] and _last_day(q["until"], now)) for q in quests.on_board(db, now)],
     }
 
 
@@ -49,7 +50,7 @@ def kids(db, now) -> list[dict]:
         # In the order of the day: routines due by noon, then jobs, then the other routines.
         early = [r for r in routines if r["early"]]
         late = [r for r in routines if not r["early"]]
-        tiles = early + mine + late
+        tiles = early + mine + [quest_tile(q, now) for q in quests.claims(db, child["id"], now)] + late
         for tile in tiles:  # seconds left on the board; None while there is still something to do or to wait for
             tile["leaves"] = tile["ended"] and max(0, round((tile["ended"] + LINGER - now.replace(tzinfo=None)).total_seconds()))
         result.append({"id": child["id"], "name": child["name"], "color": child["color"], "avatar": child["avatar"],
@@ -135,6 +136,24 @@ def task_tile(db, row, now) -> dict:
                          if miss else rules.closes_at(db, task, today))
     tile["pick"] = tile["pick"] and tile["state"] == "open"
     return tile
+
+
+def _last_day(until: datetime, now) -> str:
+    left = (until.date() - now.date()).days - 1
+    return "today" if left <= 0 else "tomorrow" if left == 1 else f"{until - timedelta(days=1):%A}" if left < 7 else (
+        f"{until - timedelta(days=1):%B} {(until - timedelta(days=1)).day}")
+
+
+def quest_tile(row, now) -> dict:
+    """A quest the child has taken. Its id is that of the claim."""
+    done = row["status"] == "approved"
+    until = row["expires_at"] and _last_day(rules.from_utc(row["expires_at"], now), now)
+    return {"id": row["claim_id"], "title": row["title"], "icon": row["icon"] or "⭐", "routine": False, "quest": True,
+            "state": "done" if done else "pending" if row["status"] else "open", "quick": False, "choice": None, "pick": False,
+            "value": row["points"] if row["value"] is None else row["value"], "due": None,
+            "note": None if row["status"] else f"quest · until {until}" if until else "quest",
+            "at": label(rules.from_utc(row["tapped_at"], now)) if row["status"] else None,
+            "ended": _local(row["decided_at"], now) if done else None}
 
 
 def routine_tile(db, row, child_id, now) -> dict:

@@ -13,7 +13,7 @@ from flask import Flask, abort, request
 
 from . import db as database
 from . import setup_file
-from .services import avatar
+from .services import avatar, quests
 
 # Pages may load only the app's own files. 'unsafe-inline' covers the width of progress bars.
 CONTENT_POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
@@ -65,6 +65,7 @@ def _prepare_data(app: Flask, setup_path: Path) -> None:
         if database.get_setting(db, "swept_until") is None:
             database.set_setting(db, "swept_until", now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
             database.set_setting(db, "secret_key", secrets.token_hex(32))
+        quests.add_first_badges(db)
         app.secret_key = database.get_setting(db, "secret_key")
         if setup:
             setup_file.apply(db, setup, now)

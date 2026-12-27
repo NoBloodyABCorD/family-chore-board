@@ -1,14 +1,15 @@
 {# A child's hero page. Expects: sheet.kid, sheet.hero (services/hero.py). #}
 {% from "_gear.html" import gear_icon %}
+{% macro count(n, word) %}{{ n }} {{ word }}{{ "s" if n != 1 }}{% endmacro %}
 {% set kid, hero = sheet.kid, sheet.hero %}
 <div class="sheet-layer {{ kid.color }}">
   <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
   <section class="sheet hero" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
     <div class="hero-me">
       <div class="hero-pic">
         <img src="{{ hero.picture }}" alt="">
         <div class="hero-level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.600 7.200.900-5.300 5 1.400 7.100L12 17.900l-6.400 3.500L7 14.300l-5.300-5 7.200-.900z"/></svg><b><span class="sr">Level </span>{{ hero.level }}</b></div>
-        <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
       </div>
       <div class="hero-name"><h2 id="sheet-title">{{ kid.name }}</h2><span>{{ hero.rank }}</span></div>
       <div class="hero-xp">
@@ -17,6 +18,17 @@
       </div>
       <p class="hero-go"><b>{{ stars(hero.to_go) }}</b> to level {{ hero.level + 1 }} <span>{{ stars(hero.earned) }} earned ever</span></p>
       {% if not hero.made %}<p class="hero-go">Ask a grown-up to make your own figure.</p>{% endif %}
+    <div class="hero-week">
+      <h3>My week</h3>
+      <div class="days">
+        {% for d in hero.week.days %}
+        <div class="{{ 'today' if d.on == hero.today }}"><b>{{ d.stars or '' }}</b><i style="height:{{ d.percent * 44 // 100 }}px"></i><span>{{ d.name }}</span></div>
+        {% endfor %}
+      </div>
+      <p><b>{{ stars(hero.week.stars) }}</b> <span>{{ icon('broom') }} {{ count(hero.week.jobs, 'job') }}</span> <span>{{ icon('toothbrush') }} {{ count(hero.week.steps, 'step') }}</span> <span>{{ icon('🎁') }} {{ count(hero.week.rewards, 'reward') }}</span></p>
+      {% set last = hero.last_week %}
+      <p class="before">Last week: {{ stars(last.stars) }} · {{ count(last.jobs, 'job') }} · {{ count(last.steps, 'step') }} · {{ count(last.rewards, 'reward') }}</p>
+    </div>
     </div>
     <div class="hero-more">
       <h3>My gear</h3>

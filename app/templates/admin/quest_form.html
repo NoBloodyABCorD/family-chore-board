@@ -1,0 +1,29 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% from "_icons.html" import icon %}
+{% set v = form.values %}
+{% block title %}{{ v.title or "New quest" }}{% endblock %}
+{% block main %}
+<h1>{{ quest.title if quest else "New quest" }}</h1>
+{{ f.errors(form) }}
+<form method="post" class="panel">
+  {{ f.name_and_icon(v) }}
+  <div class="row">
+    <label>Stars<input type="number" name="points" min="0" max="1000" value="{{ v.points }}" required></label>
+    <label>Last day (optional)<input type="date" name="last_day" value="{{ v.last_day or '' }}"></label>
+  </div>
+  <fieldset><legend>Who can do it</legend>
+    <label class="check"><input type="radio" name="takers" value="first"{% if v.max_takers == 1 %} checked{% endif %}> The first child who takes it</label>
+    <label class="check"><input type="radio" name="takers" value="every"{% if v.max_takers > 1 %} checked{% endif %}> Every child, once</label>
+  </fieldset>
+  <fieldset><legend>Counts for this badge</legend><div class="chips">
+    <label class="chip"><input type="radio" name="category" value=""{% if not v.category %} checked{% endif %}><span>None</span></label>
+    {% for b in badges %}
+    <label class="chip"><input type="radio" name="category" value="{{ b.category }}"{% if b.category == v.category %} checked{% endif %}><span>{{ icon(b.icon or '🏅') }} {{ b.name }}</span></label>
+    {% endfor %}
+  </div></fieldset>
+  <label class="check"><input type="checkbox" name="requires_approval"{% if v.requires_approval %} checked{% endif %}> A parent approves it before the stars count</label>
+  {% if quest %}<label class="check"><input type="checkbox" name="active"{% if v.active %} checked{% endif %}> Switched on</label>{% endif %}
+  <div class="actions"><button class="go">Save</button><a class="button" href="/admin/tasks/quests">Cancel</a></div>
+</form>
+{% endblock %}

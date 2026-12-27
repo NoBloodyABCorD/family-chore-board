@@ -154,7 +154,7 @@ def tap_task(db, task_id: int, on: date, now: datetime, option_id: int | None = 
             db.execute("UPDATE completions SET status = 'rejected', decided_at = ?, decided_by = 'system' "
                        "WHERE task_id = ? AND on_date = ? AND status = 'pending' AND option_id IS NOT ?",
                        (to_utc(now), task_id, on.isoformat(), option_id))
-        return _tap(db, row["child_id"], "task_id", task_id, on, rules.value_at(on, effective),
+        return tap(db, row["child_id"], "task_id", task_id, on, rules.value_at(on, effective),
                     not row["requires_approval"], now, option_id)
 
 
@@ -167,10 +167,11 @@ def tap_step(db, step_id: int, child_id: int, on: date, now: datetime) -> int:
         if not routine:
             raise RuleError("That step is not on today's board.")
         _require_open(db, routine_rules(routine), on, effective)
-        return _tap(db, child_id, "step_id", step_id, on, step["points"], routine["auto_approve"], now)
+        return tap(db, child_id, "step_id", step_id, on, step["points"], routine["auto_approve"], now)
 
 
-def _tap(db, child_id, column, item_id, on, value, auto, now, option_id=None) -> int:
+def tap(db, child_id, column, item_id, on, value, auto, now, option_id=None) -> int:
+    """Write a tap down, inside the caller's transaction. Without approval it pays at once."""
     cursor = db.execute(
         f"INSERT INTO completions (child_id, {column}, on_date, value, created_at, option_id) "
         "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
@@ -187,7 +188,8 @@ def _tap(db, child_id, column, item_id, on, value, auto, now, option_id=None) ->
 def _completion(db, completion_id: int) -> sqlite3.Row:
     row = db.execute(
         """SELECT c.*, COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, s.routine_id
-           FROM completions c LEFT JOIN tasks t ON t.id = c.task_id
+           FROM completions c LEFT JOIN quest_claims q ON q.id = c.claim_id
+           LEFT JOIN tasks t ON t.id = COALESCE(c.task_id, q.quest_id)
            LEFT JOIN task_options o ON o.id = c.option_id
            LEFT JOIN routine_steps s ON s.id = c.step_id
            WHERE c.id = ? AND c.status = 'pending'""", (completion_id,)).fetchone()
@@ -220,7 +222,7 @@ def _decide(db, completion_id, status, now, by) -> None:
 
 def _approve(db, row, now, by) -> None:
     _decide(db, row["id"], "approved", now, by)
-    _post(db, row["child_id"], row["value"], "earn", row["title"], "completion", row["id"],
+    _post(db, row["child_id"], row["value"], "quest" if row["claim_id"] else "earn", row["title"], "completion", row["id"],
           row["on_date"], now, by)
     if row["routine_id"]:
         _pay_routine_bonus(db, row["routine_id"], row["child_id"], date.fromisoformat(row["on_date"]), now)

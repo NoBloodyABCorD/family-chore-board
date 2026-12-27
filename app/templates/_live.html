@@ -55,6 +55,28 @@
 <section class="notice">Nobody is here yet. Copy setup.example.toml to setup.toml in the data folder, put your family in it, and restart the app.</section>
 {% endif %}
 
+{% if quests %}
+<section class="shop quests" id="quests">
+  <div class="strip-head"><h2>Quests</h2><span>extra jobs you can pick, and you never lose stars</span></div>
+  <div class="cards">
+    {% for q in quests %}
+    <div class="cell">
+      {% set tag = 'a' if q.open else 'div' %}
+      <{{ tag }} class="card{% if not q.open %} taken{% endif %}"{% if q.open %} href="/quest/{{ q.id }}/who" hx-get="/quest/{{ q.id }}/who" hx-target="#sheet"{% endif %}>
+        <span class="card-top"><span class="ric">{{ icon(q.icon) }}</span><span class="tv">{{ stars(q.points) }}</span></span>
+        <span class="tn">{{ q.title }}</span>
+        <span class="tm">
+          {%- if q.doing %}{% for k in q.doing %}{{ face(k) }}{% endfor %}{{ q.doing|map(attribute='name')|join(', ') }} took it
+          {%- elif q.last %}until {{ q.last }}
+          {%- else %}who takes it?{% endif -%}
+        </span>
+      </{{ tag }}>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% if rewards %}
 <section class="shop" id="shop">
   <div class="strip-head"><h2>Shop</h2><span>pick something to save for</span></div>

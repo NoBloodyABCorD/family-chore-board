@@ -129,7 +129,8 @@ def index():
         """SELECT c.id, c.on_date, c.value, c.created_at, c.task_id, k.name, k.color, k.avatar,
                   COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, COALESCE(t.icon, s.icon, '⭐') AS icon
            FROM completions c JOIN children k ON k.id = c.child_id
-           LEFT JOIN tasks t ON t.id = c.task_id LEFT JOIN routine_steps s ON s.id = c.step_id
+           LEFT JOIN quest_claims q ON q.id = c.claim_id LEFT JOIN tasks t ON t.id = COALESCE(c.task_id, q.quest_id)
+           LEFT JOIN routine_steps s ON s.id = c.step_id
            LEFT JOIN task_options o ON o.id = c.option_id
            WHERE c.status = 'pending' ORDER BY c.created_at""")]
     requests = [dict(row, when=when(row["requested_at"], now), balance=rules.balance(db, row["child_id"]))
@@ -455,6 +456,59 @@ def edit_task(task_id):
             flash(f"Saved: {form.values['title']}")
             return redirect(url_for("admin.tasks"))
     return render_template("admin/task_form.html", form=form, task=task, kids=[])
+
+
+# Quests and their badges -----------------------------------------------------------------
+
+@bp.get("/tasks/quests")
+def quest_list():
+    db, now = current()
+    rows = [dict(r, over=bool(r["expires_at"]) and rules.from_utc(r["expires_at"], now) <= now,
+                 last=r["expires_at"] and day(forms.last_day(r["expires_at"], now).isoformat(), now.date()))
+            for r in db.execute(
+        """SELECT t.*, b.name AS badge,
+                  (SELECT COUNT(*) FROM quest_claims q WHERE q.quest_id = t.id AND q.released_at IS NULL) AS taken,
+                  (SELECT group_concat(k.name || CASE c.status WHEN 'approved' THEN ' did it' WHEN 'pending' THEN ' waits for you'
+                                       ELSE ' took it' END, ', ')
+                   FROM quest_claims q JOIN children k ON k.id = q.child_id
+                   LEFT JOIN completions c ON c.claim_id = q.id AND c.status <> 'rejected'
+                   WHERE q.quest_id = t.id AND q.released_at IS NULL) AS who
+           FROM tasks t LEFT JOIN badges b ON b.category = t.category
+           WHERE t.kind = 'quest' ORDER BY t.active DESC, t.id DESC LIMIT 100""")]
+    return render_template("admin/quests.html", quests=rows)
+
+
+@bp.route("/tasks/quests/new", methods=["GET", "POST"], defaults={"quest_id": None})
+@bp.route("/tasks/quests/<int:quest_id>", methods=["GET", "POST"])
+def edit_quest(quest_id):
+    db, now = current()
+    quest = copy_of(db, "tasks") if quest_id is None else (
+        db.execute("SELECT * FROM tasks WHERE id = ? AND kind = 'quest'", (quest_id,)).fetchone() or abort(404))
+    if request.method == "POST":
+        form = forms.QuestForm.read(request.form, now, quest_id is None)
+        if not form.errors:
+            form.save(db, quest_id, now)
+            flash(f"Saved: {form.values['title']}")
+            return redirect(url_for("admin.quest_list"))
+    else:
+        form = forms.QuestForm.load(quest, now) if quest and quest["kind"] == "quest" else forms.QuestForm.blank()
+        if quest_id is None:
+            form.values.update(last_day=None, active=1)
+    return render_template("admin/quest_form.html", form=form, quest=quest if quest_id else None,
+                           badges=db.execute("SELECT * FROM badges ORDER BY id").fetchall())
+
+
+@bp.route("/tasks/badges", methods=["GET", "POST"])
+def badges():
+    db, _ = current()
+    form = forms.BadgeForm.load(db)
+    if request.method == "POST":
+        form = forms.BadgeForm.read(request.form)
+        if not form.errors:
+            form.save(db)
+            flash("Saved.")
+            return redirect(url_for("admin.quest_list"))
+    return render_template("admin/badges.html", form=form)
 
 
 # Routines ------------------------------------------------------------------------------

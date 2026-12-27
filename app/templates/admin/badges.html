@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% block title %}Badges{% endblock %}
+{% block main %}
+<h1>Badges for quests</h1>
+{{ f.errors(form) }}
+<form method="post" class="panel">
+  <p>The last number is how many quests win the badge in bronze. Silver takes 3 times as many, gold 10 times and rainbow 30 times. Empty a name to remove a badge.</p>
+  {{ f.rows(form.values.badges, "badge", "badge") }}
+  {{ f.icon_list() }}
+  <div class="actions"><button class="go">Save</button><a class="button" href="/admin/tasks/quests">Cancel</a></div>
+</form>
+{% endblock %}

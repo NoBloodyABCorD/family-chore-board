@@ -10,7 +10,7 @@ from datetime import date
 from flask import Blueprint, Response, abort, current_app, make_response, redirect, render_template, request
 
 from ..services import avatar as figures
-from ..services import board_view, hero, rules, theme
+from ..services import board_view, hero, quests, rules, theme
 from . import current
 
 bp = Blueprint("board", __name__)
@@ -97,7 +97,7 @@ def hero_picture(worn, spec):
 def hero_page(child_id):
     db, now = current()
     child = next((c for c in board_view.children(db) if c["id"] == child_id), None) or abort(404)
-    return sheet_or_page(db, now, {"kind": "hero", "kid": child, "hero": hero.page(db, child)})
+    return sheet_or_page(db, now, {"kind": "hero", "kid": child, "hero": hero.page(db, child, now)})
 
 
 @bp.get("/sheet/close")
@@ -160,6 +160,40 @@ def tap_step(step_id, child_id):
     response = make_response(render_template("_sheet.html", sheet=sheet) if sheet else "")
     response.headers["HX-Trigger"] = "board-changed"
     return response
+
+
+@bp.get("/quest/<int:quest_id>/who")
+def quest(quest_id):
+    db, now = current()
+    return sheet_or_page(db, now, {"kind": "quest", "quest": quests.open_quest(db, quest_id, now) or abort(404), "kid": None})
+
+
+@bp.post("/quest/<int:quest_id>/take")
+def take_quest(quest_id):
+    return change_quest(quests.take, quest_id, request.form.get("child_id", type=int))
+
+
+@bp.get("/claim/<int:claim_id>")
+def claim(claim_id):
+    """A quest the child has: done, or back on the board."""
+    db, now = current()
+    kid, tile = next(((k, t) for k in board_view.kids(db, now) for t in k["tiles"]
+                      if t.get("quest") and t["id"] == claim_id and t["state"] == "open"), (None, None))
+    return sheet_or_page(db, now, {"kind": "quest", "quest": tile, "kid": kid} if tile else abort(404))
+
+
+@bp.post("/claim/<int:claim_id>/<any(done, back):choice>")
+def finish_quest(claim_id, choice):
+    return change_quest(quests.finish if choice == "done" else quests.put_back, claim_id)
+
+
+def change_quest(action, *args):
+    db, now = current()
+    try:
+        action(db, *args, now)
+    except rules.RuleError:
+        pass
+    return board_or_home(db, now, "#quests", close_sheet=True)
 
 
 @bp.get("/reward/<int:reward_id>/who")

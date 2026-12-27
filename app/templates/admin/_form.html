@@ -29,15 +29,19 @@
 </div></fieldset>
 {% endmacro %}
 
+{% macro icon_list() %}
+<datalist id="icons">
+  {% for i in drawn_icons %}<option value="{{ i }}">{% endfor %}
+  {% for i in "🌞 🌙 🛏️ 👕 👟 🍳 🍽️ 📖 📚 🐻 🎨 🐶 🐱 🌱 🚗 🎒 ✏️ 🎵 🗑️".split() %}<option value="{{ i }}">{% endfor %}
+</datalist>
+{% endmacro %}
+
 {% macro name_and_icon(v) %}
 <div class="row">
   <label class="wide">Name<input name="title" value="{{ v.title }}" maxlength="60" required></label>
   <label class="small">Icon<input name="icon" value="{{ v.icon }}" maxlength="16" list="icons" placeholder="emoji"></label>
 </div>
-<datalist id="icons">
-  {% for i in drawn_icons %}<option value="{{ i }}">{% endfor %}
-  {% for i in "🌞 🌙 🛏️ 👕 👟 🍳 🍽️ 📖 📚 🐻 🎨 🐶 🐱 🌱 🚗 🎒 ✏️ 🎵 🗑️".split() %}<option value="{{ i }}">{% endfor %}
-</datalist>
+{{ icon_list() }}
 {% endmacro %}
 
 {# The steps of a routine or the choices of a job. #}

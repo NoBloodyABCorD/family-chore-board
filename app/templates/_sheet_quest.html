@@ -1,0 +1,31 @@
+{# A quest. Expects: sheet.quest. Without sheet.kid it is free: who takes it? With sheet.kid it is theirs: done, or back. #}
+{% from "_face.html" import face %}
+{% set q, kid = sheet.quest, sheet.kid %}
+<div class="sheet-layer purple">
+  <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <div class="sh-ic">{{ icon(q.icon) }}</div>
+      <div class="grow">
+        <h2 id="sheet-title">{{ q.title }} · {{ stars(q.value if kid else q.points) }}</h2>
+        <div class="sh-sub">{% if kid %}{{ kid.name }} has this quest{% else %}Who takes this quest?{% endif %}</div>
+      </div>
+      {% if kid %}{{ face(kid) }}{% endif %}
+      <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
+    </div>
+    {% if kid %}
+    {% for choice, sign, text in (("done", "tick", "I did it!"), ("back", "cross", "Put it back")) %}
+    <form method="post" action="/claim/{{ q.id }}/{{ choice }}" hx-post="/claim/{{ q.id }}/{{ choice }}" hx-target="#live" hx-swap="outerHTML" hx-sync="#live:replace">
+      <button class="step{% if choice == 'done' %} did{% endif %}"><span class="step-in"><span class="tic">{{ icon(sign) }}</span><span class="words tn">{{ text }}</span></span></button>
+    </form>
+    {% endfor %}
+    {% else %}
+    <form class="pick" method="post" action="/quest/{{ q.id }}/take" hx-post="/quest/{{ q.id }}/take" hx-target="#live" hx-swap="outerHTML" hx-sync="#live:replace">
+      {% for k in q.free %}
+      <button class="who {{ k.color }}" name="child_id" value="{{ k.id }}">{{ face(k) }}<span class="kn">{{ k.name }}</span></button>
+      {% endfor %}
+    </form>
+    {% endif %}
+    <div class="sheet-foot">You never lose stars for a quest.</div>
+  </section>
+</div>

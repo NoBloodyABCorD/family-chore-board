@@ -13,7 +13,7 @@ from werkzeug.datastructures import MultiDict
 
 from app import create_app
 from app.db import get_db
-from app.services import avatar, forms, rules
+from app.services import avatar, forms, quests, rules
 
 ROOT = Path(__file__).resolve().parent.parent
 HISTORY_DAYS = 6
@@ -41,6 +41,16 @@ JOBS = [  # child, then the form's fields
     *((child, dict(title="Dinner", icon="🍝")) for child in (1, 2, 3)),
 ]
 DINNER = [("😋", "Ate all", "5"), ("🥄", "Ate some", "2")]  # a job with choices
+QUESTS = [  # the last number is the child who did it during the week
+    (dict(title="Read aloud to Finn", icon="📖", points=8, category="reader"), 1),
+    (dict(title="Carry in the shopping", icon="🛒", points=6, category="helper"), 1),
+    (dict(title="Help fold the laundry", icon="basket", points=6, category="helper"), 2),
+    (dict(title="Draw a card for Grandma", icon="💌", points=8, category="artist"), 2),
+    (dict(title="Feed the birds", icon="🐦", points=5, category="animals"), 3),
+    (dict(title="Water the plants", icon="🌱", points=6, category="nature"), None),
+    (dict(title="Sort the socks", icon="sock", points=8, category="helper"), None),
+    (dict(title="Read a story aloud", icon="📚", points=10, category="reader", takers="every"), None),
+]
 WEEK = {1: dict.fromkeys(range(5), "school"), 2: dict.fromkeys(range(5), "school"), 3: dict.fromkeys((0, 2, 4), "daycare")}
 FIGURES = {
     1: dict(skin="tan", hair="spiky", haircolor="black", mouth="grin", clothes="hoodie", glasses="round", size="tall"),
@@ -90,6 +100,12 @@ ends = {today + timedelta(days=24)}
                 for column, value in zip(("order", "id", "icon", "title", "points"), (str(number), "", *choice)):
                     fields.add(f"option_{column}", value)
             forms.TaskForm.read(fields).create(db, start)
+        for number, (quest, child) in enumerate(QUESTS):
+            when = start + timedelta(days=number % HISTORY_DAYS + 1)
+            forms.QuestForm.read(MultiDict({k: str(v) for k, v in quest.items()} | {"requires_approval": "1"}), start, True).save(db, None, start)
+            if child:
+                quests.take(db, db.execute("SELECT MAX(id) FROM tasks").fetchone()[0], child, when)
+                rules.approve(db, quests.finish(db, db.execute("SELECT MAX(id) FROM quest_claims").fetchone()[0], when), when)
         for ago in range(HISTORY_DAYS, -1, -1):
             live_through(db, now - timedelta(days=ago), now)
 

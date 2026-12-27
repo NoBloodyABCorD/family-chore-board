@@ -206,9 +206,20 @@ clothes. Until a figure is made, the board shows the first letter of the name an
 
 </details>
 
+<details>
+<summary><b>Hero pages, quests and badges</b></summary>
+
+A tap on a child's face or name opens their hero page. Every star ever earned counts toward a level, and levels bring gear:
+a cape, a shield, an owl and more. Spending stars, missing a job or losing stars never lowers a level. The page also shows
+the child's week and their badges, which go from bronze to silver, gold and rainbow.
+
+Quests are extra jobs that any child can take from the board, and that never cost stars. Parents add them under
+**Jobs**, **Quests**, and choose which badge each one counts for.
+
+</details>
+
 ## Not built yet
 
-- Quests and badges. Their tables are already in the schema.
 - Parent pages for rewards, goals, and adding or renaming children. These are in `data/setup.toml` for now.
 
 ## Develop

@@ -1,10 +1,10 @@
-{# One job. Expects: kid, tile. A routine is a link to its steps sheet, a job with choices to its choices,
+{# One job. Expects: kid, tile. A routine is a link to its steps sheet, a job with choices to its choices, a quest to its two buttons,
    a job that can be done now is a button that posts the tap, and anything finished or missed is not tappable. #}
 {% macro inside() %}
 <span class="tile-in">
   <span class="tic">{{ icon(tile.icon) }}</span>
   <span class="words">
-    <span class="tn">{{ tile.title }}{% if tile.routine or tile.pick %}<span class="chev">{{ icon('chevron') }}</span>{% endif %}</span>
+    <span class="tn">{{ tile.title }}{% if tile.routine or tile.pick or tile.quest and tile.state == 'open' %}<span class="chev">{{ icon('chevron') }}</span>{% endif %}</span>
     <span class="tm">
       {%- if tile.state == 'done' %}{{ icon('tick') }} {% if tile.choice %}{{ tile.choice }} · {% endif %}done at {{ tile.at }}
       {%- elif tile.state == 'pending' %}{% if tile.choice %}{{ tile.choice }} · {% endif %}Waiting for a grown-up…
@@ -20,11 +20,13 @@
   {% if tile.value is not none %}<span class="tv">{{ stars(tile.value) }}</span>{% endif %}
 </span>
 {% endmacro %}
-{% set classes = 'tile ' ~ tile.state ~ (' quick' if tile.quick and not tile.routine) %}
+{% set classes = 'tile ' ~ tile.state ~ (' quick' if tile.quick and not tile.routine) ~ (' quest' if tile.quest) %}
 {% if tile.routine %}
 <a class="{{ classes }}" href="/routine/{{ tile.id }}/{{ kid.id }}" hx-get="/routine/{{ tile.id }}/{{ kid.id }}" hx-target="#sheet">{{ inside() }}</a>
 {% elif tile.pick %}
 <a class="{{ classes }}" href="/job/{{ tile.id }}" hx-get="/job/{{ tile.id }}" hx-target="#sheet">{{ inside() }}</a>
+{% elif tile.quest and tile.state == 'open' %}
+<a class="{{ classes }}" href="/claim/{{ tile.id }}" hx-get="/claim/{{ tile.id }}" hx-target="#sheet">{{ inside() }}</a>
 {% elif tile.state == 'open' %}
 <form method="post" action="/tap/task/{{ tile.id }}" hx-post="/tap/task/{{ tile.id }}" hx-target="#live" hx-swap="outerHTML" hx-sync="#live:replace">
 <input type="hidden" name="on" value="{{ on }}"><button class="{{ classes }}">{{ inside() }}</button></form>

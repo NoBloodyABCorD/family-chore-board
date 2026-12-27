@@ -1,5 +1,7 @@
 """The hero page: levels, gear and badges."""
 
+from datetime import date
+
 import pytest
 
 from app.services import hero, rules
@@ -54,10 +56,10 @@ def test_a_reached_goal_counts_for_everyone_who_helped(house):
 
 
 def test_badge_metals():
-    assert hero.badge("jobs", 9)["metal"] is None
-    silver = hero.badge("jobs", 50)
+    assert hero.badge(*hero.BADGES["jobs"], 9)["metal"] is None
+    silver = hero.badge(*hero.BADGES["jobs"], 50)
     assert (silver["metal"], silver["next"], silver["target"], silver["percent"]) == ("silver", "gold", 200, 25)
-    done = hero.badge("jobs", 700)
+    done = hero.badge(*hero.BADGES["jobs"], 700)
     assert (done["metal"], done["next"], done["percent"]) == ("rainbow", None, 100)
 
 
@@ -79,3 +81,15 @@ def test_the_picture_shows_the_gear_in_its_address(house):
     assert len({p.data for p in pictures}) == len(pictures)
     assert client.get(f"/avatar/hero-{len(hero.GEAR) + 1}/{spec}.svg").status_code == 404
     assert client.get("/avatar/hero-1/nonsense.svg").status_code == 404
+
+
+def test_the_week_starts_again_on_saturday(house):
+    house.earn(1, 8, at(9))
+    rules.adjust(house.db, 1, 5, "Kind words", at(9))
+    child = house.db.execute("SELECT * FROM children WHERE id = 1").fetchone()
+    with house.app.test_request_context():
+        page = hero.page(house.db, child, at(9))
+        assert [d["stars"] for d in page["week"]["days"]] == [0, 0, 0, 0, 8, 0, 0]  # Saturday first, today is Wednesday
+        assert (page["week"]["stars"], page["week"]["jobs"], page["last_week"]["stars"]) == (8, 1, 0)
+        page = hero.page(house.db, child, at(9, day=date(2027, 1, 2)))
+        assert (page["week"]["stars"], page["last_week"]["stars"]) == (0, 8)
