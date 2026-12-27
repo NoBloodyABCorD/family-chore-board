@@ -1,0 +1,251 @@
+<div align="center">
+
+# ⭐ Chore Board
+
+**A chore and reward board for the wall, clear enough for children who are still learning to read.**
+
+Children tap their jobs on a tablet. Parents approve them from a phone.<br>
+Stars add up to rewards and to goals the whole family shares.
+
+[Start](#start) · [What it does](#what-it-does) · [How stars work](#how-stars-work) · [Settings](#where-things-are-set) · [Develop](#develop)
+
+<img src="docs/board.webp" width="900" alt="The board on a tablet: three children side by side with their jobs and stars, two family goals, the shop, and a paper summer landscape">
+
+<sub>The family in all pictures is invented.</sub>
+
+</div>
+
+- 🏠 **Yours.** One Docker container and one SQLite file on your home network.
+- 🔒 **Private.** No accounts, no tracking, and nothing loaded from the internet. Live weather is the one exception, and it is off unless you turn it on.
+- 🤝 **Fair.** Every child has their own stars. There is no ranking between brothers and sisters.
+
+> [!NOTE]
+> This is an early version. It works, but expect changes.
+
+## What it does
+
+### For the children
+
+<table>
+<tr>
+<td width="62%"><img src="docs/routine.webp" alt="A bedtime routine opened into four steps, each worth one star"></td>
+<td>
+
+**Big pictures, few words.** Each job is a tile with an icon and its stars.
+
+**Quick bonus.** A job can be worth more before a set time.
+
+**Routines.** Morning and bedtime open into steps to tick off, with a bonus for finishing in time.
+
+**A shop.** Stars buy the rewards you choose, once a parent says yes.
+
+</td>
+</tr>
+</table>
+
+### For the parents
+
+One PIN opens the parent pages on any phone or computer.
+
+<table>
+<tr>
+<th width="25%">Approve jobs</th>
+<th width="25%">Plan the week</th>
+<th width="25%">Make their figures</th>
+<th width="25%">See the board</th>
+</tr>
+<tr>
+<td><img src="docs/parents.webp" alt="Jobs waiting for a parent, with Approve and Not done yet"></td>
+<td><img src="docs/week.webp" alt="Choosing school and daycare days for each child"></td>
+<td><img src="docs/figure.webp" alt="Choosing the color, skin and hair of a child's paper figure"></td>
+<td><img src="docs/phone.webp" alt="The board on a phone"></td>
+</tr>
+</table>
+
+### All year round
+
+The landscape follows the date, and the children's paper figures live in it. Parents can add sun, clouds, rain, storm,
+snow or wind.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/spring.webp" alt="Spring: a blossoming tree and tulips"></td>
+<td width="50%"><img src="docs/summer.webp" alt="Summer: sunflowers and a beach ball"></td>
+</tr>
+<tr>
+<td><img src="docs/autumn.webp" alt="Autumn: an orange tree and pumpkins"></td>
+<td><img src="docs/winter.webp" alt="Winter: a snowman and a sled"></td>
+</tr>
+</table>
+
+## Start
+
+You need Docker with Compose.
+
+```sh
+git clone https://github.com/NoBloodyABCorD/family-chore-board.git
+cd family-chore-board
+mkdir data
+cp setup.example.toml data/setup.toml    # then put your own family in it
+docker compose up -d --build
+```
+
+1. Open `http://<your server>:8787/admin` and choose a parent PIN. Do this first: until a PIN exists,
+   anyone on your network can set it.
+2. Add jobs and routines there.
+3. Open `http://<your server>:8787` on the tablet.
+
+> [!WARNING]
+> **Keep it on your home network.** The board has no login by design, and the PIN travels over plain HTTP.
+> Do not open the port to the internet.
+
+<details>
+<summary><b>The container cannot write to <code>data</code></b></summary>
+
+Set `user:` in `docker-compose.yml` to the owner of that folder. On a Synology, run `id` over SSH to see your numbers.
+
+</details>
+
+<details>
+<summary><b>Back up, or reset a forgotten PIN</b></summary>
+
+To back up, stop the container and copy the `data` folder. For a forgotten PIN:
+
+```sh
+docker compose exec chore-board flask --app app reset-pin
+```
+
+</details>
+
+## Where things are set
+
+| What | Where |
+| --- | --- |
+| Family name, time zone, children, rewards, family goals, award buttons, season, live weather | `data/setup.toml`, read at every start |
+| Jobs, routines, manual stars, school and daycare days, days off, weather look, figures and favorite colors | the parent pages |
+
+Your family's details stay in the `data` folder, which git ignores.
+
+## How stars work
+
+- **The value locks at the tap**, not when a parent approves.
+- **A tap waits for a parent.** If the parent says no before the due time, the job opens again. After it, the job
+  counts as missed.
+- **A missed job costs nothing** unless you set a number on that job. A parent can forgive a miss.
+- **Balances never go below zero.** If a child has 1 star and loses 3, they have 0 and owe nothing.
+- **Routine steps pay at the tap.** Finishing every step in time adds the bonus.
+- **Every change is a line in a ledger** that is only ever added to. Balances are its sum.
+
+<details>
+<summary><b>Family goals</b></summary>
+
+- A goal counts jobs and stars parents award, less stars lost to missed jobs. Spending and stars taken away by hand
+  do not lower it.
+- A weekly goal runs Saturday to Friday by default.
+- Several goals can run at once, such as one for this week and one for next month. Every star counts toward each of
+  them.
+- A goal can have tiers, so that more stars bring something extra.
+
+</details>
+
+<details>
+<summary><b>School, daycare and home days</b></summary>
+
+- Every day is a school, daycare or home day for each child. Parents set the usual week once. A holiday week or a sick
+  day is changed on the parent page, for one child or several, for a day or a whole week, also ahead of time.
+- A job or routine can be kept to some kinds of day. Without a choice it shows every day.
+- For different steps or times, use **Make a copy** on a routine and give one copy school days and the other home days.
+- When a day changes, misses of jobs that no longer belong to it are forgiven, a routine a child has begun stays, and
+  jobs whose time has already passed cost nothing.
+- A day off is a home day for everyone. Nothing is missed, and jobs stay open until midnight.
+
+</details>
+
+<details>
+<summary><b>Late taps</b></summary>
+
+Taps count for one minute past a cutoff, because the board can be up to 30 seconds old.
+
+</details>
+
+## How it looks
+
+<details>
+<summary><b>Screens</b></summary>
+
+The board adapts to the screen by itself: a phone, a tablet either way up, or a computer. Upright, the children are
+under each other. On its side, they stand next to each other. A big monitor gets bigger text. When a day has more jobs
+than fit, the board scrolls.
+
+</details>
+
+<details>
+<summary><b>Seasons and live weather</b></summary>
+
+Set `season = "off"` under `[look]` for the plain board. Job colours mean the same in every look.
+
+With `live_weather = true` the server asks [Open-Meteo](https://open-meteo.com) for the current weather every
+30 minutes and sends it your location rounded to about 10 km. The tablet never contacts it. If a lookup fails, the
+last weather is kept for up to 3 hours, and then the parents' pick is used. Open-Meteo is free for non-commercial
+use, and its data is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+</details>
+
+<details>
+<summary><b>The children's figures</b></summary>
+
+Under **Children** on the parent pages, a parent puts together a paper figure for each child and picks a favorite color.
+The face stands beside the child's name everywhere. The whole figure stands in the season's landscape, with a hat and
+scarf in winter and an umbrella in the rain. The favorite color is used for the child's part of the board and for the
+clothes. Until a figure is made, the board shows the first letter of the name and uses `color` from `data/setup.toml`.
+
+</details>
+
+## Not built yet
+
+- Quests and badges. Their tables are already in the schema.
+- Parent pages for rewards, goals, and adding or renaming children. These are in `data/setup.toml` for now.
+
+## Develop
+
+Python 3.14, Flask, Jinja, [htmx](https://htmx.org) and SQLite.
+
+```sh
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest
+python -m scripts.seed_demo demo-data    # an invented family with a week of history
+CHORE_DATA=demo-data flask --app app run --port 8787 --debug
+```
+
+The board refreshes itself every 30 seconds with the bundled htmx, and also works without JavaScript. The styles avoid
+newer browser features so that older tablets can show them.
+
+<details>
+<summary><b>Where to find what in the code</b></summary>
+
+| Path | What |
+| --- | --- |
+| `app/schema.sql` | tables, with the conventions at the top |
+| `app/services/scoring.py` | what a job is worth and when it closes |
+| `app/services/rules.py` | everything that changes stars |
+| `app/services/board_view.py` | turns the database into what the board shows |
+| `app/services/forms.py` | checks and saves the parent forms |
+| `app/routes/` | `board.py` for the wall, `admin.py` for parents |
+| `app/services/theme.py`, `weather.py` | the season and weather look |
+| `app/static/css/themes/seasons.css` | those looks; pictures are in `app/static/img/themes/` |
+| `app/services/avatar.py`, `app/templates/avatar.svg` | the parts of a child's figure, and its drawing |
+| `app/static/img/avatars/` | what stands at the front of each landscape, cut from its picture, so the figures can stand behind it. If a landscape changes, cut it again |
+| `app/static/css/board.css` | the board's look; child colours are the palettes at the top |
+
+</details>
+
+## Licence and credits
+
+Chore Board is under the [MIT licence](LICENSE). It bundles work under other licences:
+
+- The cut-paper pictures were generated for this project with Z-Image-Turbo (Apache 2.0), then cut out and arranged by
+  script.
+- The fonts [Andika](app/static/fonts/OFL-Andika.txt) and [Baloo 2](app/static/fonts/OFL-Baloo2.txt) are under the SIL
+  Open Font License.
+- htmx is under the Zero-Clause BSD licence.

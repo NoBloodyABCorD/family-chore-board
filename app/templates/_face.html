@@ -1,0 +1,5 @@
+{# A child's face, or their first letter until a parent has made the figure. Expects a child's name, color and avatar. #}
+{% macro face(child) -%}
+{% set url = avatar_url(child) %}
+<span class="av{{ ' pic' if url }}" aria-hidden="true">{% if url %}<img src="{{ url }}" alt="">{% else %}{{ child.name[0] }}{% endif %}</span>
+{%- endmacro %}

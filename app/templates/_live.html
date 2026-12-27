@@ -1,0 +1,82 @@
+{# The part of the board that refreshes. Everything it shows is hashed, so an unchanged board is not sent again. #}
+{% from "_icons.html" import icon, stars %}
+{% from "_face.html" import face %}
+<div class="head{% if goals|length > 1 %} many{% endif %}">
+<header class="top">
+  <div class="badge">{{ icon('⭐') }}</div>
+  <div class="grow">
+    <h1>{{ family_name }}</h1>
+    <div class="dayline">{{ day_label }}</div>
+  </div>
+  <div class="clock t">{{ clock }}<small>{{ clock_ampm }}</small></div>
+</header>
+
+{% if goals %}
+<div class="goals">
+  {% for goal in goals %}
+  <section class="goal{% if not goal.next %} reached{% endif %}">
+    <div class="goal-ic">{{ icon(goal.icon if goal.next else '🎉') }}</div>
+    <div class="grow">
+      <div class="goal-top">
+        <div class="grow"><span class="goal-title">{{ goal.title }}</span> <span class="goal-tag">{{ goal.period }}</span></div>
+        <div class="goal-num">{{ goal.earned }}<small> / {{ stars(goal.target) }}</small></div>
+      </div>
+      <div class="bar goal-bar"><i style="width:{{ goal.percent }}%"></i>{% for t in goal.tiers[:-1] %}<b style="left:{{ t.mark }}%"></b>{% endfor %}</div>
+      {% if goal.tiers|length > 1 %}
+      <div class="goal-tiers">
+        {% for t in goal.tiers %}<span class="tier{% if t.reached %} got{% endif %}">{{ icon('tick') if t.reached }} {{ icon(t.icon) }} <span class="tier-name">{{ t.title }}</span> {{ stars(t.target) }}{% if t.reached %}<span class="sr">, reached</span>{% endif %}</span>{% endfor %}
+      </div>
+      {% endif %}
+      <div class="goal-meta">
+        {%- if not goal.next %}Goal reached! You did it together.
+        {%- elif goal.tiers|length > 1 %}<b>{{ stars(goal.next.to_go) }}</b> more for {{ goal.next.title }} by {{ goal.ends }}.
+        {%- else %}All together: <b>{{ stars(goal.next.to_go) }}</b> more to go by {{ goal.ends }}.{% endif -%}
+      </div>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endif %}
+</div>
+
+{% if skip_day %}
+<section class="notice">{{ icon('🌈') }} Day off today. Jobs still earn stars, and nothing counts as missed.</section>
+{% endif %}
+
+{% if kids %}
+<div class="kids">
+{% for kid in kids %}{% include "_kid.html" %}{% endfor %}
+</div>
+{% else %}
+<section class="notice">Nobody is here yet. Copy setup.example.toml to setup.toml in the data folder, put your family in it, and restart the app.</section>
+{% endif %}
+
+{% if rewards %}
+<section class="shop" id="shop">
+  <div class="strip-head"><h2>Shop</h2><span>pick something to save for</span></div>
+  <div class="cards">
+    {% for r in rewards %}
+    <div class="cell">
+      <a class="card reward{% if r.asked_by %} asked{% endif %}" href="/reward/{{ r.id }}/who" hx-get="/reward/{{ r.id }}/who" hx-target="#sheet">
+        <span class="card-top"><span class="ric">{{ icon(r.icon) }}</span><span class="tv">{{ stars(r.cost) }}</span></span>
+        <span class="tn">{{ r.title }}</span>
+        <span class="tm">
+          {%- if r.asked_by %}{% for k in r.asked_by %}{{ face(k) }}{% endfor %}{{ r.asked_by|map(attribute='name')|join(', ') }} asked
+          {%- elif r.big_goal %}big goal
+          {%- else %}ask a grown-up{% endif -%}
+        </span>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# The children in the landscape. The block keeps the space free; the figures stand near the bottom of the page,
+   behind the flowers and other things at the front of the picture. #}
+{% if friends %}
+<div class="friends" aria-hidden="true">
+  {% for f in friends %}<img class="{{ f.size }}" src="{{ f.url }}" alt="" style="--x:{{ f.x }};--y:{{ f.y }}">{% endfor %}
+  <i class="front"></i>
+</div>
+{% endif %}

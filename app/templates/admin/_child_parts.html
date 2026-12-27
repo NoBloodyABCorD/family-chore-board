@@ -1,0 +1,13 @@
+{# The figure and its choices. Every picture shows the figure as it is now with that one thing changed. #}
+{% macro choices(title, name, options, chosen) %}
+<fieldset><legend>{{ title }}</legend><div class="chips">
+  {% for o in options %}
+  <label class="choice"><input type="radio" id="{{ name }}-{{ o.value }}" name="{{ name }}" value="{{ o.value }}"{% if o.value == chosen %} checked{% endif %}><span>
+    <img{% if o.whole %} class="whole"{% endif %} src="{{ o.url }}" alt="">{{ o.label }}</span></label>
+  {% endfor %}
+</div></fieldset>
+{% endmacro %}
+<div id="parts" class="{{ color }}">
+  <div class="figure">{% for view in ("face", "everyday", "warm", "rain") %}<img{% if view != "face" %} class="{{ parts.size }}"{% endif %} src="{{ address(view, color, parts) }}" alt="">{% endfor %}</div>
+  {% for g in groups %}{{ choices(g.title, g.name, g.options, g.chosen) }}{% endfor %}
+</div>

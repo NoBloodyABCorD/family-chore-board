@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}
+{% from "_face.html" import face %}
+{% block title %}Children{% endblock %}
+{% block main %}
+<h1>Children</h1>
+{% for k in kids %}
+<a class="panel item {{ k.color }}" href="/admin/children/{{ k.id }}">
+  {{ face(k) }}
+  <span class="what"><b>{{ k.name }}</b><small>{{ "Change figure and favorite color" if k.avatar else "Make a figure" }}</small></span>
+</a>
+{% else %}<p class="empty">No children yet.</p>
+{% endfor %}
+<p class="hint">Names, and who is on the board, are set in setup.toml.</p>
+{% endblock %}

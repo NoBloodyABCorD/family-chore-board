@@ -1,0 +1,130 @@
+/* Season and weather looks. Load after board.css. The page picks them with two body classes:
+     <body class="season-winter weather-snow">
+   With neither class the board looks exactly as in board.css. Only the backdrop, panel edges and the
+   goal card change: tile colours (done, waiting, missed, quick) keep one meaning all year.
+   Text never sits on the pictures: they fill the gap in the header and the space below the board. */
+
+body[class*="season-"]{
+  --head:#1c2733; --head-dim:#263a4c; --veil:rgba(0,0,0,0);
+  color:var(--ink);
+  background-color:var(--ground);
+  background-image:linear-gradient(var(--veil),var(--veil)), var(--tree), var(--land), var(--top), var(--big), linear-gradient(var(--sky1),var(--sky2));
+  background-repeat:no-repeat;
+  background-size:100% 100%, 100% auto, 100% auto, 800px 80px, 800px 150px, 100% 100%;
+  background-position:0 0, center bottom, center bottom, center top, center bottom 215px, 0 0;
+}
+@media (max-width:560px){
+  body[class*="season-"]{background-size:100% 100%, 800px auto, 800px auto, 800px 80px, 800px 150px, 100% 100%}
+}
+@media (max-width:700px){
+  body[class*="season-"]{--top:none !important; --big:none !important}
+}
+
+/* ---------- seasons ---------- */
+.season-spring{--sky1:#c9e9f8; --sky2:#eef8ee; --ground:#6fb866; --card:#fffefb; --line:#a9d3a0;
+  --g1:#ffeaf2; --g2:#ffd3e3; --gl:#ee9dbc; --b1:#e2658f; --b2:#f08fb0;
+  --land:url(../../img/themes/spring.webp); --tree:url(../../img/themes/spring-tree.webp)}
+.season-summer{--sky1:#8ad3f6; --sky2:#d9f2fb; --ground:#3f9d4a; --card:#fffefa; --line:#6bbde2;
+  --g1:#fff3b8; --g2:#ffdf6b; --gl:#efb727; --b1:#f0702f; --b2:#fb9648;
+  --land:url(../../img/themes/summer.webp); --tree:url(../../img/themes/summer-tree.webp)}
+.season-autumn{--sky1:#fbd9a5; --sky2:#fdeed2; --ground:#b97c36; --card:#fffcf5; --line:#dca765;
+  --g1:#ffe6c4; --g2:#ffcc8e; --gl:#e2954a; --b1:#c8501f; --b2:#e0772f;
+  --land:url(../../img/themes/autumn.webp); --tree:url(../../img/themes/autumn-tree.webp)}
+.season-winter{--sky1:#b5d3ee; --sky2:#dce9f6; --ground:#e9f1f9; --card:#fcfeff; --line:#9dbfdf;
+  --g1:#eaf4fd; --g2:#cfe5f8; --gl:#8fb9de; --b1:#3f7fbd; --b2:#69a2d8;
+  --land:url(../../img/themes/winter.webp); --tree:url(../../img/themes/winter-tree.webp)}
+
+/* ---------- weather: the season's own sky unless the weather replaces it ---------- */
+body[class*="season-"]{--top:none; --big:none}
+body.weather-sunny {--top:url(../../img/themes/top-sunny.webp);  --big:url(../../img/themes/sky-sunny.webp)}
+body.weather-cloudy{--top:url(../../img/themes/top-cloudy.webp); --big:url(../../img/themes/sky-cloudy.webp); --sky1:#b3c8d8; --sky2:#dbe6ee}
+body.weather-wind  {--top:url(../../img/themes/top-wind.webp);   --big:url(../../img/themes/sky-wind.webp);   --sky1:#93c3d6; --sky2:#c3e0e6}
+body.weather-snow  {--top:url(../../img/themes/top-snow.webp);   --big:url(../../img/themes/sky-snow.webp);   --sky1:#a3c1de; --sky2:#c6d9eb}
+body.weather-rain  {--top:url(../../img/themes/top-rain.webp);   --big:url(../../img/themes/sky-rain.webp);   --sky1:#a9c0d2; --sky2:#c9d8e3; --veil:rgba(52,84,116,.16)}
+body.weather-storm {--top:url(../../img/themes/top-storm.webp);  --big:url(../../img/themes/sky-storm.webp);  --sky1:#33455f; --sky2:#5f7592; --veil:rgba(22,36,62,.3);
+                    --head:#fff; --head-dim:#e3ebf5}
+
+/* Rain and snow fall behind the panels. One layer moved by transform, so nothing is repainted. */
+.weather-rain::before,.weather-storm::before,.weather-snow::before{
+  content:''; position:fixed; z-index:-1; top:-240px; right:0; bottom:0; left:0; pointer-events:none;
+  background:url(../../img/themes/fall-rain.webp) 0 0/240px 240px; opacity:.65; animation:fall 1.6s linear infinite}
+.weather-snow::before{background-image:url(../../img/themes/fall-snow.webp); opacity:1; animation-duration:14s}
+@keyframes fall{to{transform:translateY(240px)}}
+
+/* Lightning: a bolt and its light swell and fade once every 14 seconds. Slow on purpose, never a strobe:
+   only the opacity moves, and it stays behind the panels, so the words keep their colours. */
+.weather-storm{position:relative}
+.weather-storm::after{
+  content:''; position:absolute; z-index:-1; top:0; right:0; bottom:0; left:0; pointer-events:none; opacity:0;
+  background:url(../../img/themes/flash-top.webp) center top/800px 80px no-repeat,
+    url(../../img/themes/flash-sky.webp) center bottom 135px/800px 230px no-repeat,
+    radial-gradient(closest-side,rgba(255,243,196,.34),rgba(255,243,196,0)) center bottom -40px/900px 480px no-repeat;
+  animation:flash 14s ease-in-out infinite}
+@keyframes flash{0%,56%{opacity:0} 60%{opacity:1} 64%{opacity:.9} 74%,100%{opacity:0}}
+@media (max-width:700px){.weather-storm::after{display:none}}
+@media (prefers-reduced-motion:reduce){
+  [class*="weather-"]::before{animation:none}
+  .weather-storm::after{animation:none; opacity:1}
+}
+
+/* Wind never stops: every movement repeats for as long as the page is open, a strong gust and then a lighter
+   breeze every 8 seconds. Only transform and opacity change, so nothing is repainted.
+   The tree and the clouds leave the backdrop for .scene, where they can move. */
+.scene{display:none}
+.weather-wind{position:relative}
+.weather-wind .scene{display:block; position:absolute; z-index:-1; right:0; bottom:0; left:0; height:365px; overflow:hidden; pointer-events:none}
+.weather-wind .scene::before,.weather-wind .scene i{content:''; position:absolute; left:50%; width:800px; margin-left:-400px}
+.weather-wind .scene::before{top:0; height:150px; background:url(../../img/themes/sky-wind.webp) 0 0/100% 100% no-repeat}
+.weather-wind .scene i{bottom:0; height:336px; background:var(--moving) center bottom/100% auto no-repeat; transform-origin:var(--foot)}
+.weather-wind .scene::after{content:''; position:absolute; top:60px; left:50%; width:150px; height:82px; margin-left:-10px; opacity:0;
+  background:url(../../img/themes/gust.webp) center/contain no-repeat}
+@media (min-width:561px){
+  .weather-wind .scene{height:43vw; min-height:365px}
+  .weather-wind .scene::before{top:auto; bottom:215px}
+  .weather-wind .scene i{left:0; width:100%; height:42vw; margin-left:0}
+}
+.season-spring.weather-wind{--moving:url(../../img/themes/spring-tree.webp); --foot:25.3% 71.6%; --blown:url(../../img/themes/blow-spring.webp)}
+.season-summer.weather-wind{--moving:url(../../img/themes/summer-tree.webp); --foot:23.9% 69.9%; --blown:url(../../img/themes/blow-summer.webp)}
+.season-autumn.weather-wind{--moving:url(../../img/themes/autumn-tree.webp); --foot:27.1% 68%; --blown:url(../../img/themes/blow-autumn.webp)}
+.season-winter.weather-wind{--moving:url(../../img/themes/winter-tree.webp); --foot:16.6% 61.8%; --blown:url(../../img/themes/blow-winter.webp)}
+body.weather-wind{--tree:none; --big:none}
+.weather-wind::before{content:''; position:fixed; z-index:-1; top:-240px; right:0; bottom:0; left:-1080px; pointer-events:none; opacity:0;
+  background:var(--blown) 0 0/360px 240px}
+.weather-wind::after{content:''; position:absolute; z-index:-1; top:20px; left:50%; width:84px; height:46px; margin-left:-60px; pointer-events:none; opacity:0;
+  background:url(../../img/themes/gust.webp) center/contain no-repeat}
+@media (max-width:700px){.weather-wind::after{display:none}}
+
+@media (prefers-reduced-motion:no-preference){
+  .weather-wind::before{opacity:1; animation:blown 16s linear infinite}
+  .weather-wind .scene::after{animation:swirl 8s ease-in-out infinite}
+  .weather-wind::after{animation:swirl 8s ease-in-out 4s infinite}
+  .weather-wind .scene::before{animation:clouds 8s ease-in-out infinite}
+  .weather-wind .scene i{animation:bend 8s ease-in-out infinite}
+  .weather-wind .goal,.weather-wind .kid,.weather-wind .shop{transform-origin:center top; animation:sway 8s ease-in-out infinite}
+  .weather-wind .kid{animation-delay:.2s}
+  .weather-wind .kid + .kid{animation-delay:.35s}
+  .weather-wind .kid + .kid + .kid{animation-delay:.5s}
+  .weather-wind .shop{animation-delay:.7s}
+}
+@keyframes blown{0%{transform:none} 6.25%{transform:translate(31px,27px)} 12.5%{transform:translate(83px,39px)} 18.75%{transform:translate(166px,40px)} 25%{transform:translate(270px,47px)} 31.25%{transform:translate(374px,70px)} 37.5%{transform:translate(457px,99px)} 43.75%{transform:translate(509px,117px)} 50%{transform:translate(540px,120px)} 56.25%{transform:translate(571px,123px)} 62.5%{transform:translate(623px,141px)} 68.75%{transform:translate(706px,170px)} 75%{transform:translate(810px,193px)} 81.25%{transform:translate(914px,200px)} 87.5%{transform:translate(997px,201px)} 93.75%{transform:translate(1049px,213px)} 100%{transform:translate(1080px,240px)}}
+@keyframes swirl{0%{opacity:0; transform:translateX(-90px)} 15%,38%{opacity:.95} 55%,100%{opacity:0; transform:translateX(150px)}}
+@keyframes clouds{0%,100%{transform:none} 30%{transform:translateX(26px)} 55%{transform:translateX(10px)} 75%{transform:translateX(16px)}}
+@keyframes bend{0%,100%{transform:none} 14%{transform:rotate(2.4deg)} 24%{transform:rotate(1.2deg)} 36%{transform:rotate(2.6deg)} 50%{transform:rotate(-.6deg)} 66%{transform:rotate(1.1deg)} 82%{transform:rotate(-.3deg)}}
+/* Small on purpose: a card moves by about 4px, so its words can be read and its jobs tapped all the time. */
+@keyframes sway{0%,100%{transform:none} 14%{transform:translateX(3px) rotate(.45deg)} 28%{transform:translateX(1px) rotate(-.2deg)} 42%{transform:translateX(2px) rotate(.3deg)} 60%{transform:rotate(-.12deg)} 80%{transform:translateX(1px) rotate(.12deg)}}
+
+/* ---------- board parts ---------- */
+[class*="season-"] h1,[class*="season-"] .clock{color:var(--head)}
+[class*="season-"] .dayline{color:var(--head-dim)}
+[class*="season-"] .goal:not(.reached){background:linear-gradient(125deg,var(--g1),var(--g2)); border-color:var(--gl); box-shadow:none}
+[class*="season-"] .goal:not(.reached) .goal-num,[class*="season-"] .goal:not(.reached) .goal-num small,
+[class*="season-"] .goal:not(.reached) .goal-tag,[class*="season-"] .goal:not(.reached) .goal-meta{color:var(--ink)}
+[class*="season-"] .goal:not(.reached) .goal-tag,[class*="season-"] .goal:not(.reached) .goal-bar{border-color:var(--gl)}
+[class*="season-"] .goal:not(.reached) .goal-bar i{background:repeating-linear-gradient(115deg,var(--b1) 0 12px,var(--b2) 12px 24px)}
+/* .kid sets border-left to the child's colour, so only the other three edges change */
+[class*="season-"] .kid{border-top-color:var(--line); border-right-color:var(--line); border-bottom-color:var(--line)}
+
+/* Snow lies along the top of the goal card in winter. */
+.season-winter .goal{position:relative}
+.season-winter .goal::before{content:''; position:absolute; top:-5px; left:14px; right:14px; height:15px;
+  background:url(../../img/themes/snowcap.svg) 0 0/90px 15px repeat-x; border-radius:8px 8px 0 0}

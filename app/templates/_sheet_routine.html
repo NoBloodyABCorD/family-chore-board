@@ -1,0 +1,39 @@
+{# The steps of one routine. Expects: sheet.kid, sheet.routine (a routine tile). #}
+{% from "_face.html" import face %}
+{% set r = sheet.routine %}
+<div class="sheet-layer {{ sheet.kid.color }}">
+  <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <div class="sh-ic">{{ icon(r.icon) }}</div>
+      <div class="grow">
+        <h2 id="sheet-title">{{ r.title }}</h2>
+        <div class="sh-sub">{{ sheet.kid.name }} · {{ r.done_count }} of {{ r.steps|length }} steps done{% if r.state == 'done' %}. All done! {{ icon('🎉') }}{% endif %}</div>
+      </div>
+      {{ face(sheet.kid) }}
+      <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
+    </div>
+    {% for s in r.steps %}
+    {% if s.done or r.state == 'closed' %}<div class="step{{ ' done' if s.done else ' closed' }}">{% else %}
+    <form method="post" action="/tap/step/{{ s.id }}/{{ sheet.kid.id }}" hx-post="/tap/step/{{ s.id }}/{{ sheet.kid.id }}" hx-target="#sheet" hx-sync="#sheet:replace">
+    <input type="hidden" name="on" value="{{ sheet.on }}"><button class="step">{% endif %}
+      <span class="step-in">
+        <span class="tic">{{ icon(s.icon) }}</span>
+        <span class="words tn">{{ s.title }}</span>
+        <span class="sp">{{ stars(s.points) }}</span>
+        <span class="scheck">{% if s.done %}{{ icon('tick') }}<span class="sr">done</span>{% endif %}</span>
+      </span>
+    {% if s.done or r.state == 'closed' %}</div>{% else %}</button></form>{% endif %}
+    {% endfor %}
+    {% if r.state == 'closed' %}
+    <div class="sheet-foot">The time for this is over today.</div>
+    {% elif r.quick_bonus %}
+    <div class="sheet-foot">
+      {%- if r.state == 'done' and r.bonus_won %}Finished before {{ r.quick_until }}: <b>+{{ stars(r.quick_bonus) }}</b> bonus. {{ stars(r.value) }} in all.
+      {%- elif r.state == 'done' %}Finished after {{ r.quick_until }}, so no bonus this time. {{ stars(r.value) }} in all.
+      {%- elif r.quick %}Finish every step before {{ r.quick_until }}: <b>+{{ stars(r.quick_bonus) }}</b> bonus.
+      {%- else %}The {{ r.quick_until }} bonus is over. Each step still counts.{% endif -%}
+    </div>
+    {% endif %}
+  </section>
+</div>

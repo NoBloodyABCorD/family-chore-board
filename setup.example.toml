@@ -1,0 +1,92 @@
+# Copy this file to data/setup.toml, edit it, and restart the app.
+# It is read once at every start. Jobs and routines are edited in the parent pages, not here.
+# The family below is invented.
+
+family_name = "Maple House"
+timezone = "America/New_York"     # a name from the tz database
+week_start = "saturday"           # weekly goals and "this week" run from this day and reset at midnight before it
+
+# Keep a child's id the same forever: it ties them to their stars. The name can change.
+# color is one of: blue, teal, green, yellow, orange, red, pink, purple. Once you make the child's figure on
+# the parent pages, the favorite color picked there is used instead.
+[[children]]
+id = 1
+name = "Theo"
+color = "blue"
+
+[[children]]
+id = 2
+name = "Maya"
+color = "pink"
+
+[[children]]
+id = 3
+name = "Finn"
+color = "orange"
+
+# How the wall board looks. Parents pick the weather look on the parent page.
+[look]
+season = "auto"                   # auto follows the date; or spring, summer, autumn, winter, or off for the plain board
+hemisphere = "north"              # or "south"
+# Optional: follow the real weather. This is the only thing that uses the internet: the server sends this
+# location, rounded to about 10 km, to Open-Meteo.com every 30 minutes. The board works without it.
+live_weather = false
+# latitude = 40.7
+# longitude = -74.0
+
+# The shared goals: as many [[goals]] blocks as you like, or none. Every star counts toward each goal that is running.
+# A goal without dates starts again every week. Tiers are what more stars bring, lowest first.
+[[goals]]
+title = "Movie trip"
+icon = "movie"                    # an emoji, or a drawn picture: movie, popcorn, tent, arcade,
+                                  # cards, pizza, icecream, beach, ride, coins or trophy (rewards can use them too)
+target = 300
+
+[[goals.tiers]]
+title = "$5 arcade money"
+icon = "arcade"
+target = 400
+
+# A longer goal has a first and a last day, written without quotes. It can have tiers too.
+# [[goals]]
+# title = "Camping trip"
+# icon = "tent"
+# target = 1500
+# starts = 2027-05-01
+# ends = 2027-05-31
+
+# Rewards are matched by title. One that is removed from this file leaves the shop.
+[[rewards]]
+title = "15 min of games"
+icon = "🎮"
+cost = 15
+
+[[rewards]]
+title = "Candy from the jar"
+icon = "🍬"
+cost = 10
+
+[[rewards]]
+title = "Pick the movie"
+icon = "popcorn"
+cost = 25
+big_goal = true
+
+[[rewards]]
+title = "$5 cash"
+icon = "coins"
+cost = 50
+big_goal = true
+
+# One-tap buttons for parents. Use a minus sign to take stars away.
+[[award_presets]]
+label = "Helped without being asked"
+stars = 2
+
+[[award_presets]]
+label = "Kind words"
+stars = 1
+
+[[award_presets]]
+label = "Unkind words"
+stars = -1

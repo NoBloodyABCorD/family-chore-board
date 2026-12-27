@@ -1,0 +1,18 @@
+services:
+  chore-board:
+    build: .
+    image: chore-board
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    # Must be able to write to ./data. On a Synology, run `id` over SSH to find your numbers.
+    user: "1000:1000"
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

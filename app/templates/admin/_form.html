@@ -1,0 +1,41 @@
+{% from "_icons.html" import drawn_icons %}
+{% from "_face.html" import face %}
+{% macro errors(form) %}
+{% if form.errors %}<ul class="flash error" role="alert">{% for e in form.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% endmacro %}
+
+{% macro days(chosen) %}
+<fieldset><legend>Days</legend><div class="chips">
+  {% for name in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") %}
+  <label class="chip"><input type="checkbox" name="days" value="{{ loop.index0 }}"{% if loop.index0 in chosen %} checked{% endif %}><span>{{ name }}</span></label>
+  {% endfor %}
+</div></fieldset>
+{% endmacro %}
+
+{% macro day_types(chosen) %}
+<fieldset><legend>Only on some kinds of day?</legend><div class="chips">
+  {% for kind in ("school", "daycare", "home") %}
+  <label class="chip"><input type="checkbox" name="day_types" value="{{ kind }}"{% if kind in (chosen or "").split(",") %} checked{% endif %}><span>{{ kind|capitalize }} days</span></label>
+  {% endfor %}
+</div></fieldset>
+<p class="hint">Choose none to show it on every kind of day. Which days are school or daycare days is set per child in <a href="/admin/week">the usual week</a>.</p>
+{% endmacro %}
+
+{% macro children(kids, chosen) %}
+<fieldset><legend>Who</legend><div class="chips">
+  {% for k in kids %}
+  <label class="chip {{ k.color }}"><input type="checkbox" name="children" value="{{ k.id }}"{% if k.id in chosen %} checked{% endif %}><span>{{ face(k) }}{{ k.name }}</span></label>
+  {% endfor %}
+</div></fieldset>
+{% endmacro %}
+
+{% macro name_and_icon(v) %}
+<div class="row">
+  <label class="wide">Name<input name="title" value="{{ v.title }}" maxlength="60" required></label>
+  <label class="small">Icon<input name="icon" value="{{ v.icon }}" maxlength="16" list="icons" placeholder="emoji"></label>
+</div>
+<datalist id="icons">
+  {% for i in drawn_icons %}<option value="{{ i }}">{% endfor %}
+  {% for i in "🌞 🌙 🛏️ 👕 👟 🍳 🍽️ 📖 📚 🐻 🎨 🐶 🐱 🌱 🚗 🎒 ✏️ 🎵 🗑️".split() %}<option value="{{ i }}">{% endfor %}
+</datalist>
+{% endmacro %}

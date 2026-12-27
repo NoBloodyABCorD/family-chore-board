@@ -1,0 +1,230 @@
+-- Chore board database, version 3. db.py upgrades older files.
+--
+-- Conventions
+--   *_at     UTC timestamp, 'YYYY-MM-DDTHH:MM:SSZ'
+--   *_on     local calendar date, 'YYYY-MM-DD', in the configured timezone (also on_date, due_date)
+--   HH:MM    local time of day (quick_until, due_time)
+--   weekday  0 = Monday .. 6 = Sunday
+--   day_types  comma list of home, school, daycare; NULL = every kind of day
+-- Rows are switched off with active = 0, never deleted, so history keeps its references.
+
+PRAGMA journal_mode = WAL;       -- stored in the file
+PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
+PRAGMA user_version = 3;
+
+CREATE TABLE children (
+  id     INTEGER PRIMARY KEY,                   -- chosen in setup.toml, so a child can be renamed
+  name   TEXT NOT NULL,
+  color  TEXT NOT NULL DEFAULT 'blue',         -- the favourite colour, a palette name from board.css
+  avatar TEXT,                                 -- JSON, the parts in services/avatar.py; NULL = not made yet
+  sort   INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+-- Kinds of day: home, school or daycare. On a skip day everyone is at home.
+
+CREATE TABLE child_week (                           -- the usual week; a weekday without a row is a home day
+  child_id INTEGER NOT NULL REFERENCES children(id),
+  weekday  INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  day_type TEXT NOT NULL CHECK (day_type IN ('school','daycare')),
+  PRIMARY KEY (child_id, weekday)
+);
+
+CREATE TABLE day_changes (                          -- other than usual, such as a school break; the newest wins
+  id       INTEGER PRIMARY KEY,
+  child_id INTEGER NOT NULL REFERENCES children(id),
+  first_on TEXT NOT NULL,                           -- first day, included
+  last_on  TEXT NOT NULL,                           -- last day, included
+  day_type TEXT NOT NULL CHECK (day_type IN ('home','school','daycare')),
+  CHECK (last_on >= first_on)
+);
+
+-- Routines ------------------------------------------------------------------
+
+CREATE TABLE routines (
+  id           INTEGER PRIMARY KEY,
+  title        TEXT NOT NULL,
+  icon         TEXT,
+  quick_until  TEXT,                                -- HH:MM
+  due_time     TEXT,                                -- HH:MM, NULL = end of day
+  quick_bonus  INTEGER NOT NULL DEFAULT 0 CHECK (quick_bonus >= 0),
+  auto_approve INTEGER NOT NULL DEFAULT 1,          -- its steps pay at the tap
+  active       INTEGER NOT NULL DEFAULT 1,
+  sort         INTEGER NOT NULL DEFAULT 0,
+  day_types    TEXT
+);
+
+CREATE TABLE routine_children (                     -- who does it
+  routine_id INTEGER NOT NULL REFERENCES routines(id),
+  child_id   INTEGER NOT NULL REFERENCES children(id),
+  PRIMARY KEY (routine_id, child_id)
+);
+
+CREATE TABLE routine_days (                         -- which days; every day = seven rows
+  routine_id INTEGER NOT NULL REFERENCES routines(id),
+  weekday    INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  PRIMARY KEY (routine_id, weekday)
+);
+
+CREATE TABLE routine_steps (
+  id         INTEGER PRIMARY KEY,
+  routine_id INTEGER NOT NULL REFERENCES routines(id),
+  title      TEXT NOT NULL,
+  icon       TEXT,
+  points     INTEGER NOT NULL DEFAULT 1 CHECK (points >= 0),
+  sort       INTEGER NOT NULL DEFAULT 0,
+  active     INTEGER NOT NULL DEFAULT 1
+);
+
+-- Chores, one-off jobs, quests -----------------------------------------------
+
+CREATE TABLE tasks (
+  id                INTEGER PRIMARY KEY,
+  child_id          INTEGER REFERENCES children(id),  -- always NULL for a quest
+  kind              TEXT NOT NULL CHECK (kind IN ('chore','oneoff','quest')),
+  title             TEXT NOT NULL,
+  icon              TEXT,
+  points            INTEGER NOT NULL CHECK (points >= 0),
+  quick_bonus       INTEGER NOT NULL DEFAULT 0 CHECK (quick_bonus >= 0),
+  quick_until       TEXT,                             -- HH:MM
+  due_time          TEXT,                             -- HH:MM, NULL = end of day
+  due_date          TEXT,                             -- one-off jobs only
+  miss_penalty      INTEGER NOT NULL DEFAULT 0 CHECK (miss_penalty >= 0),
+  requires_approval INTEGER NOT NULL DEFAULT 1,
+  category          TEXT,                             -- quests: badge category
+  max_takers        INTEGER NOT NULL DEFAULT 1 CHECK (max_takers >= 1),  -- quests
+  expires_at        TEXT,                             -- quests
+  active_from       TEXT NOT NULL,                    -- deadlines before this moment are never missed
+  active            INTEGER NOT NULL DEFAULT 1,
+  sort              INTEGER NOT NULL DEFAULT 0,
+  day_types         TEXT,                             -- chores only
+  CHECK ((kind = 'quest') = (child_id IS NULL)),
+  CHECK (kind <> 'quest' OR miss_penalty = 0),        -- a quest never carries a penalty
+  CHECK ((kind = 'oneoff') = (due_date IS NOT NULL))
+);
+
+CREATE TABLE task_days (                            -- chores only; daily = seven rows
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  PRIMARY KEY (task_id, weekday)
+);
+
+CREATE TABLE quest_claims (
+  id          INTEGER PRIMARY KEY,
+  quest_id    INTEGER NOT NULL REFERENCES tasks(id),
+  child_id    INTEGER NOT NULL REFERENCES children(id),
+  claimed_at  TEXT NOT NULL,
+  released_at TEXT                                  -- put back or expired unfinished
+);
+CREATE UNIQUE INDEX one_live_claim ON quest_claims(quest_id, child_id) WHERE released_at IS NULL;
+
+-- Taps, misses, skip days ------------------------------------------------------
+
+CREATE TABLE completions (                          -- one row per accepted tap
+  id         INTEGER PRIMARY KEY,
+  child_id   INTEGER NOT NULL REFERENCES children(id),
+  task_id    INTEGER REFERENCES tasks(id),          -- chore or one-off
+  step_id    INTEGER REFERENCES routine_steps(id),
+  claim_id   INTEGER REFERENCES quest_claims(id),   -- quest
+  on_date    TEXT NOT NULL,
+  value      INTEGER NOT NULL CHECK (value >= 0),   -- LOCKED at the tap
+  status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  created_at TEXT NOT NULL,
+  decided_at TEXT,
+  decided_by TEXT CHECK (decided_by IN ('parent','system')),
+  CHECK ((task_id IS NOT NULL) + (step_id IS NOT NULL) + (claim_id IS NOT NULL) = 1)
+);
+-- A double tap cannot count twice; a rejected tap leaves room for another.
+CREATE UNIQUE INDEX one_task_tap  ON completions(task_id, on_date)           WHERE task_id  IS NOT NULL AND status <> 'rejected';
+CREATE UNIQUE INDEX one_step_tap  ON completions(step_id, child_id, on_date) WHERE step_id  IS NOT NULL AND status <> 'rejected';
+CREATE UNIQUE INDEX one_claim_tap ON completions(claim_id)                   WHERE claim_id IS NOT NULL AND status <> 'rejected';
+
+CREATE TABLE misses (                               -- every missed chore or one-off, penalty or not
+  id          INTEGER PRIMARY KEY,
+  task_id     INTEGER NOT NULL REFERENCES tasks(id),
+  child_id    INTEGER NOT NULL REFERENCES children(id),
+  on_date     TEXT NOT NULL,
+  penalty     INTEGER NOT NULL CHECK (penalty >= 0),  -- the task's miss_penalty at that moment
+  missed_at   TEXT NOT NULL,
+  forgiven_at TEXT,
+  UNIQUE (task_id, on_date)                         -- keeps the lazy sweep idempotent
+);
+
+CREATE TABLE skip_days (                            -- whole family: sick day, holiday
+  on_date    TEXT PRIMARY KEY,
+  reason     TEXT,
+  created_at TEXT NOT NULL
+);
+
+-- Ledger: append-only, the only source of a balance -----------------------------
+
+CREATE TABLE ledger (
+  id         INTEGER PRIMARY KEY,
+  child_id   INTEGER NOT NULL REFERENCES children(id),
+  delta      INTEGER NOT NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('earn','bonus','quest','penalty','reward','adjustment')),
+  reason     TEXT NOT NULL,                         -- title at the time, or the parent's reason
+  ref_type   TEXT CHECK (ref_type IN ('completion','routine','miss','redemption','ledger')),  -- 'ledger' = undoes that manual entry
+  ref_id     INTEGER,
+  on_date    TEXT NOT NULL,                         -- local day the stars belong to, not the approval day
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL CHECK (created_by IN ('child','parent','system')),
+  CHECK (delta <> 0 OR ref_type IS 'ledger'),        -- 0 only when an undone award was already spent
+  CHECK ((kind = 'adjustment') = (ref_type IS NULL OR ref_type = 'ledger')),
+  CHECK ((ref_type IS NULL) = (ref_id IS NULL))
+);
+-- Nothing posts twice: one entry, and at most one reversal, per thing.
+CREATE UNIQUE INDEX ledger_once ON ledger(ref_type, ref_id, child_id, on_date, kind, (delta > 0))
+  WHERE ref_type IS NOT NULL;
+CREATE INDEX ledger_child_day ON ledger(child_id, on_date);
+
+-- Shop, family goal, badges, settings -------------------------------------------
+
+CREATE TABLE rewards (
+  id          INTEGER PRIMARY KEY,
+  title       TEXT NOT NULL UNIQUE,                 -- setup.toml matches on title
+  icon        TEXT,
+  cost        INTEGER NOT NULL CHECK (cost > 0),
+  description TEXT,
+  big_goal    INTEGER NOT NULL DEFAULT 0,
+  active      INTEGER NOT NULL DEFAULT 1,
+  sort        INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE redemptions (
+  id           INTEGER PRIMARY KEY,
+  child_id     INTEGER NOT NULL REFERENCES children(id),
+  reward_id    INTEGER NOT NULL REFERENCES rewards(id),
+  cost         INTEGER NOT NULL CHECK (cost > 0),   -- LOCKED at the request
+  status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined')),
+  requested_at TEXT NOT NULL,
+  decided_at   TEXT,
+  note         TEXT
+);
+CREATE UNIQUE INDEX one_open_request ON redemptions(child_id, reward_id) WHERE status = 'pending';
+
+CREATE TABLE family_goals (                         -- one row per goal and period; several can run at once
+  id             INTEGER PRIMARY KEY,
+  title          TEXT NOT NULL,
+  icon           TEXT,
+  target         INTEGER NOT NULL CHECK (target > 0),
+  starts_on      TEXT NOT NULL,                     -- first day, included
+  ends_on        TEXT NOT NULL,                     -- last day, included
+  reward_text    TEXT,
+  repeats_weekly INTEGER NOT NULL DEFAULT 0,        -- 1 only on the newest week of a weekly goal
+  active         INTEGER NOT NULL DEFAULT 1,
+  tiers          TEXT NOT NULL DEFAULT '[]',        -- JSON list of {title, icon, target}: what more stars bring, lowest first
+  CHECK (ends_on >= starts_on)
+);
+
+CREATE TABLE badges (                               -- counts are derived from approved quests
+  id        INTEGER PRIMARY KEY,
+  name      TEXT NOT NULL,
+  icon      TEXT,
+  category  TEXT NOT NULL,
+  threshold INTEGER NOT NULL CHECK (threshold > 0)
+);
+
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
+-- family_name, timezone, week_start (0-6, default 5 = Saturday), pin_hash, currency_name,
+-- award_presets (JSON list of {label, delta}), swept_until (UTC timestamp), secret_key

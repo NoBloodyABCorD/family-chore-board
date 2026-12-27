@@ -1,0 +1,141 @@
+{# One child's figure in cut paper. Expects: a (color and every part from services/avatar.py), view.
+   view: face (head and shoulders), or the whole figure in everyday, warm or rain clothes.
+   It is shown as a picture, so the paper shadows are drawn once and cost the tablet nothing after that. #}
+{% set skin, blush = {
+  'light': ('#fbdcc4','#f3a48f'), 'peach': ('#f3c6a0','#e58f74'), 'honey': ('#dfa878','#cf7a58'),
+  'tan': ('#c08552','#a8593a'), 'brown': ('#915c38','#7a3b2a'), 'deep': ('#714a34','#97493a')}[a.skin] %}
+{% set hair = {'black': '#2b2a30', 'dark': '#4a3026', 'brown': '#76492c', 'sandy': '#b0834f', 'blond': '#ecc566',
+  'ginger': '#d9722e', 'auburn': '#96402a', 'silver': '#aab1ba'}[a.haircolor] %}
+{# Clothes: the favourite colour, a darker and a lighter shade of it, and one that goes with it. #}
+{% set main, dark, soft, accent = {
+  'blue': ('#3f8ade','#1f5a9e','#d3e6fa','#ffc845'), 'teal': ('#27a9a4','#12716e','#cbeeec','#ff9a62'),
+  'green': ('#4aa95f','#27713c','#d3efd9','#ffd04f'), 'yellow': ('#f5c22f','#a8780a','#fff1b8','#3f8ade'),
+  'orange': ('#ee9234','#ab5a10','#fde3c4','#2a9d98'), 'red': ('#dd4a41','#96251f','#fbd9d3','#ffcf56'),
+  'pink': ('#dc6cbb','#93327a','#fad9ef','#7f6be0'), 'purple': ('#7a5bd6','#452e94','#e0d6fb','#ff9fc0')}[a.color] %}
+{% set ink = '#1c1310' if a.skin in ('brown', 'deep') else '#33261f' %}
+{% set gear = view if view in ('warm', 'rain') else 'everyday' %}
+{% set hat = 'warm' if gear == 'warm' else 'cap' if a.extra == 'cap' else '' %}
+{% macro sheet() %}<g filter="url(#paper)">{{ caller() }}</g>{% endmacro %}
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="{{ '20 29 100 100' if view == 'face' else '0 -24 140 260' }}">
+<defs>
+  <filter id="paper" x="-20%" y="-20%" width="150%" height="150%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="1.3"/><feOffset dx="1.5" dy="2"/>
+    <feComponentTransfer><feFuncA type="linear" slope=".38"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  {# Fine fibres and a softer colour, like the paper in the landscapes. #}
+  <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="2" seed="4"/>
+    <feColorMatrix values="0 0 0 0 .12  0 0 0 0 .08  0 0 0 0 .05  .2 .2 0 0 -.15"/>
+    <feComposite in2="SourceAlpha" operator="in" result="fibre"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="fibre"/></feMerge>
+  </filter>
+  <filter id="soft" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="2.6"/></filter>
+  <clipPath id="under-hat"><path d="M-9 68h160v170H-9z"/></clipPath>
+  <clipPath id="shirt"><path d="M50 119Q70 111 90 119L94 166Q70 171 46 166Z"/></clipPath>
+</defs>
+{% if view != 'face' %}<path fill="#142a30" opacity=".38" filter="url(#soft)" d="M44 215H98L128 221Q130 229 112 229H54Q42 226 44 215Z"/>{% endif %}
+<g filter="url(#grain)">
+{% if gear == 'rain' %}
+{% call sheet() %}<path fill="#7a4a2a" d="M111 20H114.500V134H111Z"/>{% endcall %}
+<g transform="translate(6 -22)">{% call sheet() %}<path fill="{{ main }}" d="M10 50C14 -8 128 -8 134 50Q123 41 113 50Q103 41 92 50Q81 41 72 50Q61 41 51 50Q41 41 31 50Q20 41 10 50Z"/>
+<path fill="{{ soft }}" d="M51 50C52 28 60 12 72 7C84 12 91 28 92 50Q81 41 72 50Q61 41 51 50Z"/><circle fill="{{ accent }}" cx="72" cy="6" r="3.500"/>{% endcall %}</g>
+{% endif %}
+
+{# ---------- hair behind the head ---------- #}
+<g{% if hat %} clip-path="url(#under-hat)"{% endif %}>
+{% if a.hair in ('afro', 'bob', 'long', 'ponytail', 'pigtails', 'bun', 'curls') %}
+{% call sheet() %}<g fill="{{ hair }}">
+{% if a.hair == 'afro' %}<path d="M70 38c10-4 21 0 25 8 10 2 17 11 16 21 6 8 5 20-2 26-1 10-10 16-19 15H50c-9 1-18-5-19-15-7-6-8-18-2-26-1-10 6-19 16-21 4-8 15-12 25-8z"/>
+{% elif a.hair == 'bob' %}<path d="M33 88C29 40 111 40 107 88L110 113Q99 121 88 115H52Q41 121 30 113Z"/>
+{% elif a.hair == 'long' %}<path d="M34 88C29 40 111 40 106 88C107 112 113 128 112 146Q101 153 91 146H49Q39 153 28 146C27 128 33 112 34 88Z"/>
+{% elif a.hair == 'ponytail' %}<path d="M88 54C116 36 135 68 122 114C117 96 106 82 90 74Z"/>
+{% elif a.hair == 'pigtails' %}<path d="M44 80C20 66 8 98 21 128C34 119 38 106 46 94ZM96 80C120 66 132 98 119 128C106 119 102 106 94 94Z"/>
+{% elif a.hair == 'bun' %}<circle cx="70" cy="48" r="13"/>
+{% elif a.hair == 'curls' %}<path d="M36 78a9 9 0 0 0-3 16 9 9 0 0 0 8 13h58a9 9 0 0 0 8-13 9 9 0 0 0-3-16z"/>{% endif %}
+</g>{% endcall %}
+{% endif %}
+</g>
+
+{# ---------- legs and feet ---------- #}
+{% set bare = a.clothes in ('stripes', 'dress') and gear == 'everyday' %}
+{% set trousers = {'tee': dark, 'hoodie': '#4d5d72', 'dungarees': main}.get(a.clothes, dark) %}
+{% call sheet() %}<path stroke="{{ skin if bare else trousers }}" stroke-width="14" d="M60 160V212M80 160V212"/>
+{% if bare %}<path stroke="{{ soft }}" stroke-width="14" d="M60 203V213M80 203V213"/>{% endif %}
+{% if a.clothes == 'stripes' %}<path fill="{{ dark }}" d="M49 158H91L92 186H72L70 176L68 186H48Z"/>{% endif %}{% endcall %}
+{% call sheet() %}
+{% if gear == 'rain' %}<path fill="{{ accent }}" d="M51 194H69V222H45Q45 212 51 210ZM71 194H89V210Q95 212 95 222H71Z"/>
+{% elif gear == 'warm' %}<path fill="#7a4a2a" d="M51 200H69V222H45Q45 213 51 211ZM71 200H89V211Q95 213 95 222H71Z"/><path fill="#fff6e8" d="M49 197H70V204H49ZM70 197H91V204H70Z"/>
+{% else %}<path fill="{{ accent }}" d="M68 222H44Q44 209 58 209H68ZM72 222H96Q96 209 82 209H72Z"/>{% endif %}
+{% endcall %}
+
+{# ---------- arms ---------- #}
+{% set sleeve = {'tee': main, 'stripes': soft, 'hoodie': main, 'dungarees': soft, 'dress': soft}[a.clothes] %}
+{% set long = a.clothes == 'hoodie' or gear != 'everyday' %}
+{% if gear == 'warm' or gear == 'rain' %}{% set sleeve = main %}{% endif %}
+{% call sheet() %}<g fill="none" stroke-linecap="round"><path stroke="{{ accent if gear == 'warm' else skin }}" stroke-width="11" d="M53 125L35 155M87 125L113 113"/>
+{% if long %}<path stroke="{{ sleeve }}" stroke-width="14" d="M54 125L39 148M86 125L105 116.500"/>{% else %}<path stroke="{{ sleeve }}" stroke-width="14" d="M54 125L47 136M86 125L96 120.500"/>{% endif %}</g>{% endcall %}
+
+{# ---------- body ---------- #}
+{% if a.clothes == 'hoodie' and gear == 'everyday' %}{% call sheet() %}<path fill="{{ dark }}" d="M44 120Q48 104 70 104T96 120Q70 132 44 120Z"/>{% endcall %}{% endif %}
+{% call sheet() %}
+{% if gear != 'everyday' %}<path fill="{{ main }}" d="M50 119Q70 111 90 119L97 176Q70 183 43 176Z"/>
+<path stroke="{{ dark }}" stroke-width="2" d="M70 116V179"/><g fill="{{ accent }}"><circle cx="76" cy="138" r="3"/><circle cx="76" cy="151" r="3"/><circle cx="76" cy="164" r="3"/></g>
+{% elif a.clothes == 'dress' %}<path fill="{{ main }}" d="M51 119Q70 111 89 119L104 181Q70 191 36 181Z"/><path fill="{{ accent }}" d="M38 173L36 181Q70 191 104 181L102 173Q70 183 38 173Z"/>
+<path fill="{{ soft }}" d="M53 118Q70 111 87 118Q84 128 70 126Q56 128 53 118Z"/>
+{% elif a.clothes == 'stripes' %}<path fill="{{ soft }}" d="M50 119Q70 111 90 119L94 166Q70 171 46 166Z"/>
+<path clip-path="url(#shirt)" stroke="{{ main }}" stroke-width="6" fill="none" d="M40 130H100M40 143H100M40 156H100"/>
+{% elif a.clothes == 'dungarees' %}<path fill="{{ soft }}" d="M50 119Q70 111 90 119L94 166Q70 171 46 166Z"/>
+{% else %}<path fill="{{ main }}" d="M50 119Q70 111 90 119L94 166Q70 171 46 166Z"/>{% endif %}
+{% endcall %}
+{% if gear == 'everyday' %}
+{% if a.clothes == 'tee' %}{% call sheet() %}<path fill="{{ accent }}" d="M70 130l3.600 7.400 8.100 1.100-5.900 5.700 1.500 8.100-7.300-3.900-7.300 3.900 1.500-8.100-5.900-5.700 8.100-1.100z"/>{% endcall %}
+{% elif a.clothes == 'hoodie' %}{% call sheet() %}<path fill="{{ dark }}" d="M57 146H83L88 162H52Z"/>{% endcall %}
+<path stroke="{{ soft }}" stroke-width="2.200" stroke-linecap="round" d="M64 122V134M76 122V134"/>
+{% elif a.clothes == 'dungarees' %}{% call sheet() %}<path stroke="{{ main }}" stroke-width="6" d="M58 117L60 136M82 117L80 136"/><path fill="{{ main }}" d="M56 133H84L86 150L95 152V170H45V152L54 150Z"/>
+<path fill="{{ dark }}" d="M62 141H78V151Q70 156 62 151Z"/><g fill="{{ accent }}"><circle cx="60" cy="136" r="2.800"/><circle cx="80" cy="136" r="2.800"/></g>{% endcall %}{% endif %}
+{% endif %}
+
+{# ---------- head ---------- #}
+{% call sheet() %}<g fill="{{ skin }}"><circle cx="39" cy="90" r="6.500"/><circle cx="101" cy="90" r="6.500"/><path d="M70 55C91 55 102 69 102 87C102 106 88 118 70 118S38 106 38 87C38 69 49 55 70 55Z"/></g>{% endcall %}
+<g fill="{{ blush }}" opacity=".55"><ellipse cx="50" cy="100" rx="6" ry="4.500"/><ellipse cx="90" cy="100" rx="6" ry="4.500"/></g>
+{% if a.freckles == 'yes' %}<g fill="{{ blush if a.skin in ('light', 'peach') else ink }}" opacity=".75"><circle cx="47" cy="97" r="1.200"/><circle cx="52" cy="99" r="1.200"/><circle cx="48" cy="102" r="1.200"/><circle cx="93" cy="97" r="1.200"/><circle cx="88" cy="99" r="1.200"/><circle cx="92" cy="102" r="1.200"/></g>{% endif %}
+<g fill="{{ ink }}"><ellipse cx="57" cy="91" rx="3.600" ry="4.300"/><ellipse cx="83" cy="91" rx="3.600" ry="4.300"/></g>
+<g fill="#fff"><circle cx="58.300" cy="89.400" r="1.300"/><circle cx="84.300" cy="89.400" r="1.300"/></g>
+{% if a.mouth == 'grin' %}<path fill="#7d2430" d="M59 101H81Q80 113.500 70 113.500T59 101Z"/><path fill="#fff" d="M60 101H80L79 104.500H61Z"/>
+{% else %}{% if a.mouth == 'cheeky' %}<path fill="#e8697a" d="M70 106H78V110Q78 114 74 114T70 110Z"/>{% endif %}<path fill="none" stroke="{{ ink }}" stroke-width="2.600" stroke-linecap="round" d="M60 102.500Q70 110 80 102.500"/>{% endif %}
+
+{# ---------- hair in front ---------- #}
+<g{% if hat %} clip-path="url(#under-hat)"{% endif %}>
+{% call sheet() %}<g fill="{{ hair }}">
+{% if a.hair == 'buzz' %}<path d="M38 84C34 44 106 44 102 84C98 69 88 64 70 64S42 69 38 84Z"/>
+{% elif a.hair == 'short' %}<path d="M37 90C29 40 76 42 82 46C104 46 107 72 103 90C101 80 97 75 91 72C78 78 62 76 52 67C47 73 41 79 37 90Z"/>
+{% elif a.hair == 'spiky' %}<path d="M37 90L29 72L39 68L35 52L49 55L52 40L64 49L74 35L81 48L95 42L94 56L108 57L102 69L111 76L103 90C101 81 97 76 91 74L83 80L75 70L65 79L56 70L48 77C42 80 39 84 37 90Z"/>
+{% elif a.hair == 'curls' %}<path d="M36 90a9 9 0 0 1-3-15 10 10 0 0 1 7-16 11 11 0 0 1 15-11 12 12 0 0 1 20-3 12 12 0 0 1 17 6 11 11 0 0 1 11 13 10 10 0 0 1 3 15 8 8 0 0 1-2 11 8 8 0 0 1-9-13 9 9 0 0 1-13-2 9 9 0 0 1-15 1 9 9 0 0 1-14-1 9 9 0 0 1-9 5 8 8 0 0 1-8 10z"/>
+{% elif a.hair == 'afro' %}<path d="M36 88C22 34 118 34 104 88a7 7 0 0 1-8-9 8 8 0 0 1-12-5 9 9 0 0 1-14-1 9 9 0 0 1-14 1 8 8 0 0 1-12 5 7 7 0 0 1-8 9z"/>
+{% elif a.hair in ('bob', 'pigtails') %}<path d="M36 93C29 41 111 41 104 93L98 78Q70 73 42 78Z"/>
+{% else %}<path d="M36 95C28 41 112 41 104 95C101 80 88 73 76 61C64 73 41 77 36 95Z"/>{% endif %}
+</g>{% endcall %}
+{% if a.hair == 'ponytail' %}{% call sheet() %}<circle fill="{{ accent }}" cx="97" cy="60" r="5"/>{% endcall %}
+{% elif a.hair == 'pigtails' %}{% call sheet() %}<g fill="{{ accent }}"><circle cx="38" cy="84" r="5"/><circle cx="102" cy="84" r="5"/></g>{% endcall %}{% endif %}
+</g>
+
+{# ---------- glasses, hats and scarf ---------- #}
+{% if a.glasses != 'none' %}{% call sheet() %}<g fill="#fff" fill-opacity=".25" stroke="{{ dark }}" stroke-width="2.800">
+{% if a.glasses == 'round' %}<circle cx="56.500" cy="91" r="9.500"/><circle cx="83.500" cy="91" r="9.500"/>{% else %}<path stroke-linejoin="round" d="M46 83H66V99H46ZM74 83H94V99H74Z"/>{% endif %}
+<path fill="none" d="M66 90Q70 87 74 90"/></g>{% endcall %}{% endif %}
+{% if hat == 'warm' %}
+{% call sheet() %}<circle fill="#fff6e8" cx="70" cy="37" r="9"/>{% endcall %}
+{% call sheet() %}<path fill="{{ main }}" d="M37 74C33 30 107 30 103 74Z"/>{% endcall %}
+{% call sheet() %}<rect fill="{{ accent }}" x="33" y="63" width="74" height="14" rx="7"/>{% endcall %}
+{% call sheet() %}<path fill="{{ accent }}" d="M78 118L92 121L95 151L82 153Z"/><path fill="{{ soft }}" d="M81 140L94 138L95 143L81.500 145Z"/>{% endcall %}
+{% call sheet() %}<path fill="{{ accent }}" d="M44 113Q70 126 96 113Q101 120 96 126Q70 137 44 126Q39 120 44 113Z"/>{% endcall %}
+{% elif hat == 'cap' %}
+{% call sheet() %}<path fill="{{ main }}" d="M36 74C32 34 108 34 104 74Z"/><circle fill="{{ dark }}" cx="70" cy="45" r="3.500"/>{% endcall %}
+{% call sheet() %}<path fill="{{ dark }}" d="M58 71Q92 61 120 72Q123 79 114 79Q86 75 58 78Z"/>{% endcall %}
+{% elif a.extra == 'bow' %}{% call sheet() %}<path fill="{{ accent }}" d="M89 56L72 47Q69 57 73 66ZM89 56L106 45Q110 55 107 65Z"/><circle fill="{{ main }}" cx="89" cy="56" r="5"/>{% endcall %}
+{% elif a.extra == 'flower' %}{% call sheet() %}<g fill="{{ accent }}"><circle cx="50" cy="55" r="6"/><circle cx="60" cy="58" r="6"/><circle cx="59" cy="68" r="6"/><circle cx="48" cy="70" r="6"/><circle cx="43" cy="62" r="6"/></g><circle fill="#fff6e8" cx="52" cy="63" r="5"/>{% endcall %}
+{% elif a.extra == 'crown' %}{% call sheet() %}<path fill="#f6c638" d="M46 60L41 33L55 44L70 27L85 44L99 33L94 60Q70 53 46 60Z"/><g fill="{{ main }}"><circle cx="70" cy="47" r="4"/><circle cx="55" cy="51" r="3"/><circle cx="85" cy="51" r="3"/></g>{% endcall %}
+{% endif %}
+</g>
+</svg>

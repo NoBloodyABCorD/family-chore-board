@@ -1,0 +1,140 @@
+"""The wall board. No login: children tap their own tiles.
+
+With HTMX each route returns just the part that changed. Without it, the same links and forms
+work as ordinary pages.
+"""
+
+import hashlib
+from datetime import date
+
+from flask import Blueprint, Response, abort, current_app, make_response, redirect, render_template, request
+
+from ..services import avatar as figures
+from ..services import board_view, rules, theme
+from . import current
+
+bp = Blueprint("board", __name__)
+
+
+def is_htmx() -> bool:
+    return "HX-Request" in request.headers
+
+
+def page_date() -> date:
+    """The day the tapped page was drawn for."""
+    try:
+        return date.fromisoformat(request.form.get("on", ""))
+    except ValueError:
+        abort(400)
+
+
+def live(db, now) -> tuple[str, str]:
+    """The #live block and a hash of what it shows."""
+    view, look = board_view.board(db, now), theme.body_classes(db, now.date())
+    inner = render_template("_live.html", friends=figures.in_scene(view["kids"], look), **view)
+    version = hashlib.sha256(inner.encode()).hexdigest()[:16]
+    return render_template("_live_wrap.html", inner=inner, version=version, look=look), version
+
+
+def full_page(db, now, sheet=None):
+    block, _ = live(db, now)
+    return render_template("board.html", live=block, sheet=sheet, look=theme.body_classes(db, now.date()),
+                           family_name=board_view.get_setting(db, "family_name", "Our family"))
+
+
+def board_or_home(db, now, anchor="", close_sheet=False):
+    if not is_htmx():
+        return redirect(f"/{anchor}", 303)
+    block, _ = live(db, now)
+    return block + ('<div id="sheet" hx-swap-oob="innerHTML"></div>' if close_sheet else "")
+
+
+def sheet_or_page(db, now, sheet):
+    if not is_htmx():
+        return full_page(db, now, sheet)
+    return render_template("_sheet.html", sheet=sheet)
+
+
+@bp.get("/")
+def home():
+    return full_page(*current())
+
+
+@bp.get("/board/live")
+def refresh():
+    db, now = current()
+    if (request.args.get("build") != current_app.config["BUILD"]
+            or request.args.get("look") != theme.body_classes(db, now.date())):
+        response = make_response("", 204)
+        response.headers["HX-Refresh"] = "true"  # the app was updated or the look changed: load the whole page again
+        return response
+    block, version = live(db, now)
+    return ("", 204) if request.args.get("v") == version else block
+
+
+@bp.get("/avatar/<any(face, everyday, warm, rain):view>/<spec>.svg")
+def avatar(view, spec):
+    """One drawing. Everything it shows is in its address, so nothing is looked up."""
+    parts = figures.read_spec(spec) or abort(404)
+    return Response(render_template("avatar.svg", a=parts, view=view), mimetype="image/svg+xml")
+
+
+@bp.get("/sheet/close")
+def close_sheet():
+    return "" if is_htmx() else redirect("/", 303)
+
+
+@bp.post("/tap/task/<int:task_id>")
+def tap_task(task_id):
+    db, now = current()
+    try:
+        rules.tap_task(db, task_id, page_date(), now)
+    except rules.RuleError:
+        pass  # the board that comes back shows how things stand
+    return board_or_home(db, now)
+
+
+def routine_sheet(db, now, routine_id, child_id):
+    kid = next((k for k in board_view.kids(db, now) if k["id"] == child_id), None)
+    routine = kid and next((t for t in kid["tiles"] if t["routine"] and t["id"] == routine_id), None)
+    return routine and {"kind": "routine", "kid": kid, "routine": routine, "on": now.date().isoformat()}
+
+
+@bp.get("/routine/<int:routine_id>/<int:child_id>")
+def routine(routine_id, child_id):
+    db, now = current()
+    return sheet_or_page(db, now, routine_sheet(db, now, routine_id, child_id) or abort(404))
+
+
+@bp.post("/tap/step/<int:step_id>/<int:child_id>")
+def tap_step(step_id, child_id):
+    db, now = current()
+    step = db.execute("SELECT routine_id FROM routine_steps WHERE id = ?", (step_id,)).fetchone() or abort(404)
+    try:
+        rules.tap_step(db, step_id, child_id, page_date(), now)
+    except rules.RuleError:
+        pass
+    if not is_htmx():
+        return redirect(f"/routine/{step['routine_id']}/{child_id}", 303)
+    sheet = routine_sheet(db, now, step["routine_id"], child_id)
+    response = make_response(render_template("_sheet.html", sheet=sheet) if sheet else "")
+    response.headers["HX-Trigger"] = "board-changed"
+    return response
+
+
+@bp.get("/reward/<int:reward_id>/who")
+def reward(reward_id):
+    db, now = current()
+    row = db.execute("SELECT * FROM rewards WHERE id = ? AND active = 1", (reward_id,)).fetchone() or abort(404)
+    choices = board_view.reward_choices(db, row, board_view.kids(db, now))
+    return sheet_or_page(db, now, {"kind": "reward", "reward": dict(row, icon=row["icon"] or "🎁"), "choices": choices})
+
+
+@bp.post("/reward/<int:reward_id>/request")
+def request_reward(reward_id):
+    db, now = current()
+    try:
+        rules.request_reward(db, reward_id, request.form.get("child_id", type=int), now)
+    except rules.RuleError:
+        pass
+    return board_or_home(db, now, "#shop", close_sheet=True)

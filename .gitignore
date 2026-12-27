@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.venv/
+# Household data: never commit it.
+/data/
+/demo-data/
+setup.toml
+*.db
+*.db-shm
+*.db-wal

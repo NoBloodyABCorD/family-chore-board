@@ -1,0 +1,172 @@
+"""Reads the database into what the wall board templates show. Changes nothing."""
+
+from datetime import date, datetime
+
+from ..db import get_setting
+from . import rules
+
+DAY_ICONS = {"school": "🎒", "daycare": "🐻", "home": "🏠"}
+
+
+def clock(when) -> tuple[str, str]:
+    """17:40 -> ('5:40', 'pm')"""
+    return f"{when.hour % 12 or 12}:{when.minute:02d}", "am" if when.hour < 12 else "pm"
+
+
+def label(when) -> str:
+    return " ".join(clock(when))
+
+
+def day_label(on: date) -> str:
+    return f"{on:%A} · {on:%B} {on.day}"
+
+
+def board(db, now: datetime) -> dict:
+    """Everything the board needs."""
+    time, ampm = clock(now)
+    return {
+        "family_name": get_setting(db, "family_name", "Our family"),
+        "day_label": day_label(now.date()), "clock": time, "clock_ampm": ampm,
+        "on": now.date().isoformat(), "skip_day": rules.is_skip_day(db, now.date()),
+        "goals": [_goal(db, g, now) for g in rules.running_goals(db, now)], "kids": kids(db, now), "rewards": _rewards(db),
+    }
+
+
+def kids(db, now) -> list[dict]:
+    tasks = _tasks_to_show(db, now)
+    result = []
+    for child in children(db):
+        mine = [task_tile(db, t, now) for t in tasks if t["child_id"] == child["id"]]
+        routines = [routine_tile(db, r, child["id"], now)
+                    for r in rules.scheduled_routines(db, now.date(), child["id"])]
+        # In the order of the day: routines due by noon, then jobs, then the other routines.
+        early = [r for r in routines if r["early"]]
+        late = [r for r in routines if not r["early"]]
+        result.append({"id": child["id"], "name": child["name"], "color": child["color"], "avatar": child["avatar"],
+                       "day": day_tag(db, child["id"], now.date()),
+                       "balance": rules.balance(db, child["id"]), "week": rules.week_stars(db, child["id"], now),
+                       "tiles": early + mine + late})
+    return result
+
+
+def day_tag(db, child_id, on) -> dict | None:
+    """The kind of day, for a child who has more than one kind."""
+    if not db.execute("SELECT 1 FROM child_week WHERE child_id = :c UNION ALL "
+                      "SELECT 1 FROM day_changes WHERE child_id = :c", {"c": child_id}).fetchone():
+        return None
+    kind = rules.day_type(db, child_id, on)
+    return {"icon": DAY_ICONS[kind], "label": f"{kind.capitalize()} day"}
+
+
+def children(db) -> list:
+    return db.execute("SELECT * FROM children WHERE active = 1 ORDER BY sort, id").fetchall()
+
+
+def _tasks_to_show(db, now) -> list:
+    """Today's jobs, plus any already tapped or missed today that have since been rescheduled."""
+    on = now.date().isoformat()
+    touched = db.execute(
+        """SELECT * FROM tasks WHERE id IN
+             (SELECT task_id FROM completions WHERE on_date = :on AND status <> 'rejected' AND task_id IS NOT NULL
+              UNION SELECT task_id FROM misses WHERE on_date = :on)""", {"on": on}).fetchall()
+    shown = {t["id"]: t for t in touched}
+    for task in rules.scheduled_tasks(db, now.date()):
+        if not rules.opened_after_closing(db, task, now.date(), now):
+            shown[task["id"]] = task
+    return sorted(shown.values(), key=lambda t: (t["sort"], t["id"]))
+
+
+def task_tile(db, row, now) -> dict:
+    on, today = now.date().isoformat(), now.date()
+    when = now.replace(tzinfo=None)
+    task = rules.task_rules(row)
+    quick = task.is_quick(today, when)
+    tile = {
+        "id": row["id"], "title": row["title"], "icon": row["icon"] or "⭐", "routine": False,
+        "state": "open", "quick": quick, "at": None, "note": None,
+        "value": task.value_at(today, when), "later_value": task.points,
+        "quick_until": clock(task.quick_until)[0] if quick else None,
+        "due": label(task.due) if task.due and not rules.is_skip_day(db, today) else None,
+    }
+    tap = db.execute("SELECT * FROM completions WHERE task_id = ? AND on_date = ? AND status <> 'rejected'",
+                     (row["id"], on)).fetchone()
+    if tap:  # the value froze at the tap
+        tile.update(state="done" if tap["status"] == "approved" else "pending", quick=False, value=tap["value"],
+                    at=label(rules.from_utc(tap["created_at"], now)))
+        return tile
+    miss = db.execute(
+        "SELECT m.*, (SELECT delta FROM ledger WHERE ref_type = 'miss' AND ref_id = m.id AND delta < 0) AS taken "
+        "FROM misses m WHERE task_id = ? AND on_date = ?", (row["id"], on)).fetchone()
+    if miss and miss["forgiven_at"]:
+        tile.update(state="closed", quick=False, value=None, note="Closed. No stars lost")
+    elif not miss and when >= rules.closes_at(db, task, today) + rules.GRACE:
+        # The sweep has passed it by: the job came onto today's board after its time, with another kind of day.
+        tile.update(state="closed", quick=False, value=None, note="Closed. No stars lost")
+    elif miss or when >= rules.closes_at(db, task, today):
+        tile.update(state="missed", quick=False, value=miss["taken"] if miss else None,
+                    at=label(task.due) if task.due else "midnight")
+    return tile
+
+
+def routine_tile(db, row, child_id, now) -> dict:
+    on, today = now.date().isoformat(), now.date()
+    when = now.replace(tzinfo=None)
+    routine = rules.routine_rules(row)
+    steps = [dict(s, icon=s["icon"] or "⭐", done=s["tapped_at"] is not None) for s in db.execute(
+        """SELECT s.*, c.created_at AS tapped_at FROM routine_steps s
+           LEFT JOIN completions c ON c.step_id = s.id AND c.child_id = ? AND c.on_date = ? AND c.status <> 'rejected'
+           WHERE s.routine_id = ? AND s.active = 1 ORDER BY s.sort, s.id""", (child_id, on, row["id"]))]
+    bonus_won = db.execute(
+        "SELECT 1 FROM ledger WHERE ref_type = 'routine' AND ref_id = ? AND child_id = ? AND on_date = ?",
+        (row["id"], child_id, on)).fetchone() is not None
+    finished = bool(steps) and all(s["done"] for s in steps)
+    closed = not finished and when >= rules.closes_at(db, routine, today)
+    quick = not finished and not closed and routine.is_quick(today, when)
+    counted = [s for s in steps if s["done"] or not closed]
+    ends = routine.quick_until or routine.due
+    return {
+        "id": row["id"], "title": row["title"], "icon": row["icon"] or "⭐", "routine": True,
+        "steps": steps, "done_count": sum(s["done"] for s in steps),
+        "state": "done" if finished else "closed" if closed else "open",
+        "at": label(rules.from_utc(max(s["tapped_at"] for s in steps), now)) if finished else None,
+        "quick": quick, "bonus_won": bonus_won, "quick_bonus": routine.quick_bonus,
+        "quick_until": label(routine.quick_until) if routine.quick_until else None,
+        "value": sum(s["points"] for s in counted) + (routine.quick_bonus if bonus_won or quick else 0),
+        "early": ends is not None and ends.hour < 12,
+    }
+
+
+def _goal(db, goal, now) -> dict:
+    earned, tiers = rules.goal_progress(db, goal), rules.goal_tiers(goal)
+    top = tiers[-1]["target"]
+    tiers = [dict(t, icon=t["icon"] or "⭐", reached=earned >= t["target"], to_go=t["target"] - earned,
+                  mark=t["target"] * 100 // top) for t in tiers]
+    ends = date.fromisoformat(goal["ends_on"])
+    left = (ends - now.date()).days
+    return {"title": goal["title"], "icon": goal["icon"] or "⭐", "tiers": tiers, "earned": earned, "target": top,
+            "period": "this week" if goal["repeats_weekly"] else
+                      f"{left} days" if left > 1 else "1 day left" if left else "last day",
+            "ends": f"{ends:%A} night" if left < 7 else f"{ends:%B} {ends.day}",
+            "percent": min(100, earned * 100 // top),
+            "next": next((t for t in tiers if not t["reached"]), None)}  # None: all of it is reached
+
+
+def _rewards(db) -> list[dict]:
+    rows = db.execute("SELECT * FROM rewards WHERE active = 1 ORDER BY sort, id").fetchall()
+    return [dict(r, icon=r["icon"] or "🎁", asked_by=_asked(db, r["id"])) for r in rows]
+
+
+def _asked(db, reward_id) -> list:
+    return db.execute("SELECT c.* FROM redemptions d JOIN children c ON c.id = d.child_id "
+                      "WHERE d.reward_id = ? AND d.status = 'pending' ORDER BY c.sort", (reward_id,)).fetchall()
+
+
+def reward_choices(db, reward, kids) -> list[dict]:
+    asked = {a["id"] for a in _asked(db, reward["id"])}
+    choices = []
+    for kid in kids:
+        has = rules.available(db, kid["id"])
+        choices.append({"kid": kid, "has": has, "asked": kid["id"] in asked, "to_go": max(0, reward["cost"] - has),
+                        "percent": max(0, min(100, has * 100 // reward["cost"])),
+                        "can_ask": has >= reward["cost"] and kid["id"] not in asked})
+    return choices

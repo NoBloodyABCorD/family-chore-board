@@ -1,0 +1,15 @@
+{# One child's band. Expects: kid. #}
+{% from "_face.html" import face %}
+<section class="kid {{ kid.color }}" id="kid-{{ kid.id }}">
+  <div class="khead">
+    {{ face(kid) }}
+    <div class="grow">
+      <h2 class="kn">{{ kid.name }}</h2>
+      <div class="ksub">{% if kid.day %}<span class="day">{{ icon(kid.day.icon) }} {{ kid.day.label }}</span> {% endif %}<b>+{{ stars(kid.week) }}</b> <span class="wk">this week</span></div>
+    </div>
+    <div class="bank"><b>{{ stars(kid.balance) }}</b><span>to spend</span></div>
+  </div>
+  <div class="tiles">
+    {% for tile in kid.tiles %}<div class="cell">{% include "_tile.html" %}</div>{% endfor %}
+  </div>
+</section>

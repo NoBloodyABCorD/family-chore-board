@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyEnabled":false,"scrollIntoViewOnBoost":false}'>
+{# Without JavaScript the page reloads itself, and an open sheet goes back to the board. #}
+<noscript><meta http-equiv="refresh" content="{{ '120;url=/' if sheet else '60;url=/' }}"></noscript>
+<title>{{ family_name }} chore board</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/css/board.css?v={{ build }}">
+{% if look %}<link rel="stylesheet" href="/static/css/themes/seasons.css?v={{ build }}">
+{% endif %}<script src="/static/js/htmx.min.js?v={{ build }}" defer></script>
+</head>
+<body{% if look %} class="{{ look }}"{% endif %}>
+{% if look %}<div class="scene" aria-hidden="true"><i></i></div>
+{% endif %}{% block body %}{% endblock %}
+</body>
+</html>

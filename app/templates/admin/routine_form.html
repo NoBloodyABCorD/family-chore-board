@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% import "admin/_form.html" as f %}
+{% set v = form.values %}
+{% block title %}{{ v.title or "New routine" }}{% endblock %}
+{% block main %}
+<h1>{{ v.title or "New routine" }}</h1>
+{{ f.errors(form) }}
+<form method="post" class="panel">
+  {{ f.name_and_icon(v) }}
+  {{ f.children(kids, v.children) }}
+  {{ f.days(v.days) }}
+  {{ f.day_types(v.day_types) }}
+  <div class="row">
+    <label>Bonus if all done quickly<input type="number" name="quick_bonus" min="0" max="1000" value="{{ v.quick_bonus }}"></label>
+    <label>Quick means before<input type="time" name="quick_until" value="{{ v.quick_until or '' }}"></label>
+  </div>
+  <label>Closes at<input type="time" name="due_time" value="{{ v.due_time or '' }}"></label>
+  <p class="hint">For other times on school days than on home days, make a copy and give each its kind of day. Without a closing time, it stays open until midnight. An unfinished routine never costs stars.</p>
+  <fieldset><legend>Steps</legend>
+    <p class="hint">Change the numbers on the left to reorder. Empty a name to remove a step. Save to get more rows.</p>
+    {% for s in v.steps %}
+    <div class="steprow">
+      <input type="hidden" name="step_id" value="{{ s.id }}">
+      <input name="step_order" type="number" min="1" max="99" value="{{ loop.index }}" aria-label="Order">
+      <input name="step_icon" value="{{ s.icon }}" maxlength="16" list="icons" placeholder="icon" aria-label="Icon">
+      <input name="step_title" value="{{ s.title }}" maxlength="60" placeholder="new step" aria-label="Step {{ loop.index }}">
+      <input name="step_points" type="number" min="0" max="1000" value="{{ s.points }}" aria-label="Stars">
+    </div>
+    {% endfor %}
+  </fieldset>
+  <label class="check"><input type="checkbox" name="active"{% if v.active %} checked{% endif %}> Switched on</label>
+  <div class="actions"><button class="go">Save</button><a class="button" href="/admin/routines">Cancel</a>{% if routine_id %}<a class="button" href="/admin/routines/new?copy={{ routine_id }}">Make a copy</a>{% endif %}</div>
+</form>
+{% endblock %}

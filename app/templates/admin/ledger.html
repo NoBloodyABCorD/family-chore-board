@@ -1,0 +1,17 @@
+{% extends "admin/base.html" %}
+{% from "_icons.html" import icon, stars %}
+{% from "_face.html" import face %}
+{% block title %}History{% endblock %}
+{% block main %}
+<h1>History</h1>
+<div class="tabs">{% for k in kids %}<a class="{{ k.color }}" href="?child={{ k.id }}"{% if k.id == chosen.id %} aria-current="page"{% endif %}>{{ face(k) }}{{ k.name }}</a>{% endfor %}</div>
+{% if chosen %}<p>{{ chosen.name }} has <b>{{ stars(balance) }}</b> to spend.</p>{% endif %}
+{% for r in rows %}
+<div class="panel item">
+  <div class="what">{{ r.reason }}<small>{{ r.when }}</small></div>
+  <b class="{{ 'minus' if r.delta < 0 else 'plus' }}">{% if r.delta > 0 %}+{% endif %}{{ stars(r.delta) }}</b>
+  {% if r.can_undo %}<form method="post" action="/admin/ledger/{{ r.id }}/undo"><input type="hidden" name="child" value="{{ chosen.id }}"><button>Undo</button></form>{% endif %}
+</div>
+{% else %}<p class="empty">No stars yet.</p>
+{% endfor %}
+{% endblock %}

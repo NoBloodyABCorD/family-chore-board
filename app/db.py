@@ -1,0 +1,99 @@
+"""SQLite connection, schema and settings."""
+
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+from flask import current_app, g
+
+SCHEMA = Path(__file__).with_name("schema.sql")
+SCHEMA_VERSION = 3
+UPGRADES = {  # from this version to the next
+    1: ("ALTER TABLE family_goals ADD COLUMN tiers TEXT NOT NULL DEFAULT '[]'",
+        "DROP INDEX one_goal_per_start",
+        "UPDATE family_goals SET repeats_weekly = 0 WHERE id <> "
+        "(SELECT id FROM family_goals WHERE active = 1 ORDER BY starts_on DESC LIMIT 1)"),
+    2: ("ALTER TABLE tasks ADD COLUMN day_types TEXT",
+        "ALTER TABLE routines ADD COLUMN day_types TEXT",
+        """CREATE TABLE child_week (
+  child_id INTEGER NOT NULL REFERENCES children(id),
+  weekday  INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  day_type TEXT NOT NULL CHECK (day_type IN ('school','daycare')),
+  PRIMARY KEY (child_id, weekday)
+)""",
+        """CREATE TABLE day_changes (
+  id       INTEGER PRIMARY KEY,
+  child_id INTEGER NOT NULL REFERENCES children(id),
+  first_on TEXT NOT NULL,
+  last_on  TEXT NOT NULL,
+  day_type TEXT NOT NULL CHECK (day_type IN ('home','school','daycare')),
+  CHECK (last_on >= first_on)
+)"""),
+}
+
+
+def connect(path) -> sqlite3.Connection:
+    # isolation_level=None: transactions are opened explicitly with write().
+    db = sqlite3.connect(path, timeout=5, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+    return db
+
+
+def prepare(db: sqlite3.Connection) -> None:
+    """Create the tables in a new file, upgrade an older one, and refuse a file this version does not know."""
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version == 0:
+        db.executescript(SCHEMA.read_text(encoding="utf-8"))
+    elif version in UPGRADES:
+        _upgrade(db, version)
+    elif version != SCHEMA_VERSION:
+        raise RuntimeError(f"chores.db has version {version}; this app needs {SCHEMA_VERSION}")
+
+
+def _upgrade(db: sqlite3.Connection, version: int) -> None:
+    """Keep a copy of the file as it was, then change it in one transaction."""
+    file = Path(db.execute("PRAGMA database_list").fetchone()["file"])
+    copy = file.with_name(f"{file.stem}-before-version-{SCHEMA_VERSION}{file.suffix}")
+    copy.unlink(missing_ok=True)  # left by an upgrade that did not finish
+    db.execute("VACUUM INTO ?", (str(copy),))
+    with write(db):
+        for number in range(version, SCHEMA_VERSION):
+            for statement in UPGRADES[number]:
+                db.execute(statement)
+        db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+
+def get_db() -> sqlite3.Connection:
+    """This request's connection."""
+    if "db" not in g:
+        g.db = connect(current_app.config["DATABASE"])
+    return g.db
+
+
+def close_db(_error=None) -> None:
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+@contextmanager
+def write(db: sqlite3.Connection):
+    """A write transaction. Taking the lock first makes check-then-insert safe."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield db
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
+    db.execute("COMMIT")
+
+
+def get_setting(db, key: str, default: str | None = None) -> str | None:
+    row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_setting(db, key: str, value: str) -> None:
+    db.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
+               "ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))

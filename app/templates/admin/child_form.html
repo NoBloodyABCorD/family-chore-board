@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ child.name }}{% endblock %}
+{% block head %}
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyEnabled":false}'>
+<script src="/static/js/htmx.min.js?v={{ build }}" defer></script>
+{% endblock %}
+{% block main %}
+<h1>{{ child.name }}</h1>
+{# Every choice redraws the pictures. Without JavaScript they change on Save. #}
+<form method="post" hx-get="/admin/children/{{ child.id }}" hx-trigger="change" hx-target="#parts" hx-swap="outerHTML" hx-sync="this:replace">
+  {% include "admin/_child_parts.html" %}
+  <div class="actions"><button class="go">Save</button><a class="button" href="/admin/children">Cancel</a></div>
+</form>
+{% endblock %}

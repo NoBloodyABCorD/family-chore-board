@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% from "_icons.html" import icon, stars %}
+{% from "_face.html" import face %}
+{% block title %}Jobs{% endblock %}
+{% block main %}
+<h1>Jobs</h1>
+<p><a class="button go" href="/admin/tasks/new">Add a job</a></p>
+{% for t in tasks %}
+<a class="panel item {{ t.color }}{% if not t.active %} off{% endif %}" href="/admin/tasks/{{ t.id }}">
+  {{ face(t) }}
+  <span class="what"><b>{{ t.name }}</b> {{ icon(t.icon or '⭐') }} {{ t.title }} <b>{{ stars(t.points) }}</b>
+    <small>{{ t.schedule }}{% if t.due_time %} · due {{ t.due }}{% endif %}{% if t.quick_bonus %} · +{{ t.quick_bonus }} before {{ t.quick }}{% endif %}{% if t.miss_penalty %} · −{{ t.miss_penalty }} if missed{% endif %}{% if not t.active %} · switched off{% endif %}</small></span>
+</a>
+{% else %}<p class="empty">No jobs yet.</p>
+{% endfor %}
+{% endblock %}

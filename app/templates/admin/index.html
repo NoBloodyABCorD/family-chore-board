@@ -1,0 +1,146 @@
+{% extends "admin/base.html" %}
+{% from "_icons.html" import icon, stars %}
+{% from "_face.html" import face %}
+{% import "admin/_form.html" as f %}
+{% macro button(action, text, class="") %}
+<form method="post" action="{{ action }}"><button class="{{ class }}">{{ text }}</button></form>
+{% endmacro %}
+{% macro wrong(field) %}{% if field in adjust.errors %}<small class="wrong" role="alert">{{ adjust.errors[field] }}</small>{% endif %}{% endmacro %}
+{% block main %}
+<h1>Waiting for you</h1>
+{% for t in taps %}
+<section class="panel item {{ t.color }}">
+  {{ face(t) }}
+  <div class="what"><b>{{ t.name }}</b> {{ icon(t.icon) }} {{ t.title }} <b>{{ stars(t.value) }}</b><small>tapped {{ t.when }}</small></div>
+  <div class="actions">
+    {{ button("/admin/approve/%d" % t.id, "Approve", "go") }}
+    {{ button("/admin/reject/%d" % t.id, "Not done: counts as missed" if t.late else "Not done yet") }}
+  </div>
+</section>
+{% endfor %}
+{% for r in requests %}
+<section class="panel item {{ r.color }}">
+  {{ face(r) }}
+  <div class="what"><b>{{ r.name }}</b> wants {{ icon(r.icon) }} {{ r.title }} for <b>{{ stars(r.cost) }}</b><small>has {{ stars(r.balance) }} · asked {{ r.when }}</small></div>
+  <div class="actions">
+    {{ button("/admin/redemption/%d/approve" % r.id, "Yes", "go") }}
+    {{ button("/admin/redemption/%d/decline" % r.id, "Not now") }}
+  </div>
+</section>
+{% endfor %}
+{% if not taps and not requests %}<p class="empty">Nothing is waiting.</p>{% endif %}
+
+<h2 id="adjust">Add or take away stars</h2>
+<form method="post" action="/admin/adjust" class="panel">
+  {# The Enter key presses a form's first button. Without this one it would be a preset. #}
+  <button name="sign" value="plus" class="sr" tabindex="-1" aria-hidden="true">Add</button>
+  <fieldset><legend>Who</legend><div class="chips">
+    {% for k in kids %}
+    <label class="chip {{ k.color }}"><input type="radio" name="child_id" value="{{ k.id }}"{% if k.id == adjust.child %} checked{% endif %} required><span>{{ face(k) }}{{ k.name }} · {{ stars(k.balance) }}</span></label>
+    {% endfor %}
+  </div>{{ wrong("child") }}</fieldset>
+  {% if presets %}
+  <div class="actions wrap">
+    {% for p in presets %}<button name="preset" value="{{ p.delta }}|{{ p.label }}">{{ p.label }} <b>{{ "%+d"|format(p.delta) }}</b></button>{% endfor %}
+  </div>
+  {% endif %}
+  <details{% if adjust.stars or adjust.reason or adjust.errors.stars or adjust.errors.reason %} open{% endif %}>
+    <summary>Another amount</summary>
+    <div class="row">
+      <label class="small">Stars<input name="stars" type="number" inputmode="numeric" min="1" max="1000" value="{{ adjust.stars }}">{{ wrong("stars") }}</label>
+      <label class="wide">Reason<input name="reason" maxlength="200" value="{{ adjust.reason }}">{{ wrong("reason") }}</label>
+    </div>
+    <div class="actions">
+      <button name="sign" value="plus" class="go">Add</button>
+      <button name="sign" value="minus" class="stop">Take away</button>
+    </div>
+  </details>
+</form>
+
+{% if goals %}
+<h2>Family goals</h2>
+<div class="panel">
+  {% for g in goals %}
+  <p>{{ g.when }}: <b>{{ stars(g.earned) }}</b> earned.
+    {%- for t in g.tiers %} {{ icon(t.icon or '⭐') }} {{ t.title }} at {{ stars(t.target) }}{% if g.earned >= t.target %}: reached! {{ icon('🎉') }}{% elif not loop.last %},{% endif %}{% endfor %}</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Missed in the last 7 days</h2>
+{% for m in misses %}
+<section class="panel item {{ m.color }}">
+  {{ face(m) }}
+  <div class="what"><b>{{ m.name }}</b> {{ icon(m.icon) }} {{ m.title }}<small>{{ m.day }} · {% if m.taken %}lost {{ stars(m.taken) }}{% else %}no stars lost{% endif %}</small></div>
+  <div class="actions">{{ button("/admin/miss/%d/forgive" % m.id, "Forgive") }}</div>
+</section>
+{% else %}<p class="empty">Nothing was missed.</p>
+{% endfor %}
+
+<h2 id="days">School, daycare and home days</h2>
+{% if kids|selectattr("day")|list %}
+<div class="panel">
+  <p>Today:{% for k in kids %} <span class="nowrap">{{ k.name }} {% if k.day %}{{ icon(k.day.icon) }} {{ k.day.label|lower }}{% else %}{{ icon("🏠") }} home day{% endif %}{% if not loop.last %},{% endif %}</span>{% endfor %}</p>
+  {% for c in day_changes %}
+  <div class="item"><div class="what"><b>{{ c.names }}</b> {{ icon(c.icon) }} {{ c.day_type }}<small>{{ c.days }}</small></div>
+    <div class="actions"><form method="post" action="/admin/day-change/remove">{% for id in c.ids.split(",") %}<input type="hidden" name="id" value="{{ id }}">{% endfor %}<button>Remove</button></form></div></div>
+  {% endfor %}
+  <details><summary>Change a day or a whole week</summary>
+  <form method="post" action="/admin/day-change">
+    {{ f.children(kids, []) }}
+    <fieldset><legend>Kind of day</legend><div class="chips">
+      {% for kind in day_types %}
+      <label class="chip"><input type="radio" name="day_type" value="{{ kind }}"{% if kind == "home" %} checked{% endif %}><span>{{ icon(day_icons[kind]) }} {{ kind|capitalize }}</span></label>
+      {% endfor %}
+    </div></fieldset>
+    <fieldset><legend>When</legend><div class="chips">
+      {% for p in day_picks %}
+      <label class="chip"><input type="radio" name="days" value="{{ p.value }}"{% if loop.first %} checked{% endif %}><span>{{ p.label }}{% if p.days %} · {{ p.days }}{% endif %}</span></label>
+      {% endfor %}
+    </div></fieldset>
+    <div class="row">
+      <label>Or from<input type="date" name="first_on"></label>
+      <label>to (optional)<input type="date" name="last_on"></label>
+    </div>
+    <button>Change</button>
+  </form></details>
+  <p class="after"><a class="button" href="/admin/week">The usual week</a></p>
+</div>
+{% else %}
+<div class="panel">
+  <p>Do the children go to school or daycare? Set their usual week, and jobs and routines can be kept to those days.</p>
+  <p><a class="button" href="/admin/week">Set the usual week</a></p>
+</div>
+{% endif %}
+
+<h2>Days off</h2>
+<div class="panel">
+  <p>A day off is a home day for everyone. Nothing counts as missed, and jobs still earn stars. Misses already recorded that day are forgiven.</p>
+  {% for s in skip_days %}
+  <div class="item"><div class="what"><b>{{ s.day }}</b>{% if s.reason %} {{ s.reason }}{% endif %}</div>
+    <div class="actions">{{ button("/admin/skip-day/" ~ s.on_date ~ "/remove", "Remove") }}</div></div>
+  {% endfor %}
+  <form method="post" action="/admin/skip-day">
+    <div class="row">
+      <label class="date">Date<input type="date" name="on_date" value="{{ today }}" required></label>
+      <label class="wide">Reason (optional)<input name="reason" maxlength="100" placeholder="sick day, holiday"></label>
+    </div>
+    <button>Add day off</button>
+  </form>
+</div>
+
+{% if look.season != "off" %}
+<h2>Weather on the board</h2>
+<form method="post" action="/admin/weather" class="panel">
+  {% if look.live_weather %}<p>The board follows the real weather. Your pick is used when that can't be looked up. Weather data by Open-Meteo.com (CC BY 4.0).</p>{% endif %}
+  <div class="chips">
+    {% for w in [""] + weathers|list %}
+    <label class="chip"><input type="radio" name="weather" value="{{ w }}"{% if w == weather_look %} checked{% endif %}><span>{{ w|capitalize or "None" }}</span></label>
+    {% endfor %}
+  </div>
+  <div class="actions"><button>Save</button></div>
+</form>
+{% endif %}
+
+<div class="actions foot"><a class="button" href="/">Open the board</a>{{ button("/admin/logout", "Sign out") }}</div>
+{% endblock %}

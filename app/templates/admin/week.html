@@ -1,0 +1,26 @@
+{% extends "admin/base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_face.html" import face %}
+{% macro days(kid, kind, label) %}
+<fieldset><legend>{{ icon(icons[kind]) }} {{ label }}</legend><div class="chips">
+  {% for name in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") %}
+  <label class="chip"><input type="checkbox" name="{{ kind }}-{{ kid.id }}" value="{{ loop.index0 }}"{% if loop.index0 in weeks[kid.id][kind] %} checked{% endif %}><span>{{ name }}</span></label>
+  {% endfor %}
+</div></fieldset>
+{% endmacro %}
+{% block title %}The usual week{% endblock %}
+{% block main %}
+<h1>The usual week</h1>
+{% if errors %}<ul class="flash error" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<p>Days you leave empty are home days. For a holiday or a sick day, change that day on the front page instead.</p>
+<form method="post">
+  {% for k in kids %}
+  <section class="panel {{ k.color }}">
+    <h2 class="who">{{ face(k) }}{{ k.name }}</h2>
+    {{ days(k, "school", "School") }}
+    {{ days(k, "daycare", "Daycare") }}
+  </section>
+  {% endfor %}
+  <div class="actions"><button class="go">Save</button><a class="button" href="/admin#days">Cancel</a></div>
+</form>
+{% endblock %}

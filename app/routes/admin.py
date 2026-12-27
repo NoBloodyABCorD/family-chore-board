@@ -1,0 +1,495 @@
+"""The parent pages. One shared PIN; everything except setup and login needs it."""
+
+import datetime as dt
+import hashlib
+import json
+import threading
+import time
+from datetime import date, timedelta
+
+from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for)
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from ..db import get_db, get_setting, set_setting, write
+from ..services import avatar, board_view, forms, rules, theme
+from ..services.rules import RuleError
+from . import current
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+SHORT_SESSION = timedelta(minutes=10)  # a shared tablet: signed out soon after the last page
+LONG_SESSION = timedelta(days=30)      # "keep me signed in", for a parent's own phone
+MAX_TRIES, LOCK_SECONDS = 5, 300
+
+_tries: dict[str, tuple[int, float]] = {}  # address -> (wrong PINs, time of the last one)
+_tries_lock = threading.Lock()
+
+
+# PIN and session -----------------------------------------------------------------
+
+def pin_mark(pin_hash: str) -> str:
+    """Kept in the session, so changing or clearing the PIN signs everyone out."""
+    return hashlib.sha256(pin_hash.encode()).hexdigest()[:16]
+
+
+@bp.before_request
+def require_pin():
+    pin_hash = get_setting(get_db(), "pin_hash")
+    if request.endpoint in ("admin.setup", "admin.login"):
+        return None
+    if pin_hash is None:
+        return redirect(url_for("admin.setup"))
+    if session.get("pin") != pin_mark(pin_hash) or session.get("until", 0) < time.time():
+        session.clear()
+        if "HX-Request" in request.headers:  # part of a page: send the whole page to the PIN
+            return "", 204, {"HX-Redirect": url_for("admin.login")}
+        return redirect(url_for("admin.login"))
+    if not session.get("keep"):
+        session["until"] = time.time() + SHORT_SESSION.total_seconds()
+    return None
+
+
+def sign_in(pin_hash: str, keep: bool) -> None:
+    length = LONG_SESSION if keep else SHORT_SESSION
+    session.clear()
+    current_app.permanent_session_lifetime = LONG_SESSION  # the cookie; "until" is what counts
+    session.permanent = keep
+    session.update(pin=pin_mark(pin_hash), until=time.time() + length.total_seconds(), keep=keep)
+
+
+@bp.route("/setup", methods=["GET", "POST"])
+def setup():
+    db = get_db()
+    if get_setting(db, "pin_hash"):
+        return redirect(url_for("admin.login"))
+    if request.method == "POST":
+        pin = request.form.get("pin", "")
+        if not (pin.isascii() and pin.isdigit() and 4 <= len(pin) <= 12):
+            flash("Use 4 to 12 digits.", "error")
+        elif pin != request.form.get("again"):
+            flash("The two PINs are not the same.", "error")
+        else:
+            pin_hash = generate_password_hash(pin)
+            with write(db):
+                if get_setting(db, "pin_hash"):
+                    abort(409)
+                set_setting(db, "pin_hash", pin_hash)
+            sign_in(pin_hash, bool(request.form.get("keep")))
+            return redirect(url_for("admin.index"))
+    return render_template("admin/pin.html", first=True)
+
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    pin_hash = get_setting(get_db(), "pin_hash")
+    if pin_hash is None:
+        return redirect(url_for("admin.setup"))
+    if request.method == "POST":
+        with _tries_lock:  # one at a time, so parallel guesses cannot slip past the count
+            wrong, last = _tries.get(request.remote_addr, (0, 0.0))
+            if time.time() - last > LOCK_SECONDS:
+                wrong = 0
+            if wrong >= MAX_TRIES:
+                flash("Too many tries. Wait 5 minutes.", "error")
+                return render_template("admin/pin.html", first=False), 429
+            if check_password_hash(pin_hash, request.form.get("pin", "")):
+                _tries.pop(request.remote_addr, None)
+                sign_in(pin_hash, bool(request.form.get("keep")))
+                return redirect(url_for("admin.index"))
+            _tries[request.remote_addr] = (wrong + 1, time.time())
+        flash("That is not the PIN.", "error")
+    return render_template("admin/pin.html", first=False)
+
+
+@bp.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("board.home"))
+
+
+# Front page: what is waiting -------------------------------------------------------
+
+def act(action, *args, done: str | None = None):
+    """Run one rule and go back to the front page, with the reason if it was refused."""
+    db, now = current()
+    try:
+        action(db, *args, now)
+        if done:
+            flash(done)
+    except RuleError as error:
+        flash(str(error), "error")
+    return redirect(url_for("admin.index"))
+
+
+@bp.get("")
+def index():
+    db, now = current()
+    today = now.date()
+    taps = [dict(row, when=when(row["created_at"], now), late=is_late(db, row, now)) for row in db.execute(
+        """SELECT c.id, c.on_date, c.value, c.created_at, c.task_id, k.name, k.color, k.avatar,
+                  COALESCE(t.title, s.title) AS title, COALESCE(t.icon, s.icon, '⭐') AS icon
+           FROM completions c JOIN children k ON k.id = c.child_id
+           LEFT JOIN tasks t ON t.id = c.task_id LEFT JOIN routine_steps s ON s.id = c.step_id
+           WHERE c.status = 'pending' ORDER BY c.created_at""")]
+    requests = [dict(row, when=when(row["requested_at"], now), balance=rules.balance(db, row["child_id"]))
+                for row in db.execute(
+        """SELECT d.*, k.name, k.color, k.avatar, r.title, COALESCE(r.icon, '🎁') AS icon FROM redemptions d
+           JOIN children k ON k.id = d.child_id JOIN rewards r ON r.id = d.reward_id
+           WHERE d.status = 'pending' ORDER BY d.requested_at""")]
+    misses = [dict(row, day=day(row["on_date"], today)) for row in db.execute(
+        """SELECT m.id, m.on_date, k.name, k.color, k.avatar, t.title, COALESCE(t.icon, '⭐') AS icon,
+                  -COALESCE((SELECT delta FROM ledger WHERE ref_type = 'miss' AND ref_id = m.id AND delta < 0), 0) AS taken
+           FROM misses m JOIN children k ON k.id = m.child_id JOIN tasks t ON t.id = m.task_id
+           WHERE m.forgiven_at IS NULL AND m.on_date >= ? ORDER BY m.on_date DESC, m.id DESC""",
+        ((today - timedelta(days=6)).isoformat(),))]
+    skip_days = [dict(row, day=day(row["on_date"], today)) for row in db.execute(
+        "SELECT * FROM skip_days WHERE on_date >= ? ORDER BY on_date", (today.isoformat(),))]
+    kids = [dict(k, balance=rules.balance(db, k["id"]), day=board_view.day_tag(db, k["id"], today))
+            for k in board_view.children(db)]
+    day_changes = [dict(row, icon=board_view.DAY_ICONS[row["day_type"]], days=day_span(row["first_on"], row["last_on"], today))
+                   for row in db.execute(
+        """SELECT first_on, last_on, day_type, group_concat(id) AS ids, group_concat(name, ', ') AS names
+           FROM (SELECT d.*, k.name FROM day_changes d JOIN children k ON k.id = d.child_id AND k.active = 1
+                 WHERE d.last_on >= ? ORDER BY k.sort, d.id)
+           GROUP BY first_on, last_on, day_type ORDER BY first_on, MIN(id)""", (today.isoformat(),))]
+    goals = [{"when": f"{'Until' if goal['ends_on'] >= today.isoformat() else 'Ended'} "
+                      f"{day(goal['ends_on'], today)}",
+              "earned": rules.goal_progress(db, goal), "tiers": rules.goal_tiers(goal)}
+             for goal in rules.running_goals(db, now) + rules.ended_goals(db, now)]
+    return render_template("admin/index.html", taps=taps, requests=requests, misses=misses, skip_days=skip_days,
+                           goals=goals, kids=kids, day_changes=day_changes, day_picks=day_picks(today), day_types=rules.DAY_TYPES,
+                           day_icons=board_view.DAY_ICONS, presets=json.loads(get_setting(db, "award_presets", "[]")),
+                           adjust=session.pop("adjust", {"errors": {}}), today=today.isoformat(),
+                           look=theme.settings(db), weathers=theme.WEATHERS, weather_look=get_setting(db, "weather_look", ""))
+
+
+def when(stamp: str, now) -> str:
+    moment = rules.from_utc(stamp, now)
+    return f"{day(moment.date().isoformat(), now.date())}, {board_view.label(moment)}"
+
+
+def day(on: str, today: date) -> str:
+    on = date.fromisoformat(on)
+    names = {0: "today", 1: "yesterday", -1: "tomorrow"}
+    return names.get((today - on).days, f"{on:%a} {on:%b} {on.day}")
+
+
+def day_span(first: str, last: str, today: date) -> str:
+    return day(first, today) if first == last else f"{day(first, today)} to {day(last, today)}"
+
+
+def day_picks(today: date) -> list[dict]:
+    """The usual choices for changing days. A week here runs from Monday to Sunday."""
+    tomorrow, monday = today + timedelta(days=1), today + timedelta(days=7 - today.weekday())
+    picks = (("Today", today, today), ("Tomorrow", tomorrow, tomorrow), ("Rest of this week", today, monday - timedelta(days=1)),
+             ("Next week", monday, monday + timedelta(days=6)))
+    return [{"label": label, "value": f"{first} {last}", "days": "" if first == last else f"{first:%b} {first.day} to {last:%b} {last.day}"}
+            for label, first, last in picks if label != "Rest of this week" or first < last]
+
+
+def is_late(db, tap, now) -> bool:
+    """True when rejecting this tap will count as a miss."""
+    if not tap["task_id"]:
+        return False
+    task = db.execute("SELECT * FROM tasks WHERE id = ?", (tap["task_id"],)).fetchone()
+    closes = rules.closes_at(db, rules.task_rules(task), date.fromisoformat(tap["on_date"]))
+    return (now - rules.GRACE).replace(tzinfo=None) >= closes
+
+
+@bp.post("/approve/<int:completion_id>")
+def approve(completion_id):
+    return act(rules.approve, completion_id)
+
+
+@bp.post("/reject/<int:completion_id>")
+def reject(completion_id):
+    return act(rules.reject, completion_id)
+
+
+@bp.post("/redemption/<int:redemption_id>/<any(approve, decline):choice>")
+def decide_reward(redemption_id, choice):
+    return act(rules.decide_reward, redemption_id, choice == "approve")
+
+
+@bp.post("/miss/<int:miss_id>/forgive")
+def forgive(miss_id):
+    return act(rules.forgive, miss_id, done="Forgiven.")
+
+
+@bp.post("/skip-day")
+def add_skip_day():
+    return act(rules.add_skip_day, form_date("on_date"), request.form.get("reason", "").strip()[:100])
+
+
+@bp.post("/weather")
+def pick_weather():
+    look = request.form.get("weather", "")
+    if look and look not in theme.WEATHERS:
+        abort(400)
+    set_setting(get_db(), "weather_look", look)
+    return redirect(url_for("admin.index"), 303)
+
+
+@bp.post("/skip-day/<on>/remove")
+def remove_skip_day(on):
+    try:
+        return act(rules.remove_skip_day, date.fromisoformat(on))
+    except ValueError:
+        abort(404)
+
+
+@bp.post("/day-change")
+def add_day_change():
+    db, _ = current()
+    kind = request.form.get("day_type")
+    if kind not in rules.DAY_TYPES:
+        abort(400)
+    chosen = request.form.getlist("children", type=int)
+    if request.form.get("first_on") or request.form.get("last_on"):  # typed dates count before a picked button
+        first = form_date("first_on" if request.form.get("first_on") else "last_on")
+        last = form_date("last_on") if request.form.get("last_on") else first
+    else:
+        try:
+            first, last = map(date.fromisoformat, request.form.get("days", "").split())
+        except ValueError:
+            abort(400)
+    return act(rules.change_days, [k["id"] for k in board_view.children(db) if k["id"] in chosen], first, last, kind,
+               done="The day is changed." if first == last else "The days are changed.")
+
+
+@bp.post("/day-change/remove")
+def remove_day_changes():
+    return act(rules.remove_day_changes, request.form.getlist("id", type=int), done="Back to the usual week.")
+
+
+@bp.route("/week", methods=["GET", "POST"])
+def week():
+    """The usual week: which days each child goes to school or daycare."""
+    db, now = current()
+    kids, errors = board_view.children(db), []
+    if request.method == "POST":
+        weeks = {}
+        for kid in kids:
+            school, daycare = ({d for d in request.form.getlist(f"{kind}-{kid['id']}", type=int) if 0 <= d <= 6}
+                               for kind in ("school", "daycare"))
+            if both := school & daycare:
+                errors.append(f"{kid['name']}: choose school or daycare for {', '.join(forms.DAYS[d] for d in sorted(both))}.")
+            weeks[kid["id"]] = {"school": school, "daycare": daycare}
+        if not errors:
+            rules.save_week(db, {child: {d: kind for kind, days in kinds.items() for d in days}
+                                 for child, kinds in weeks.items()}, now)
+            flash("Saved: the usual week")
+            return redirect(url_for("admin.index", _anchor="days"))
+    else:
+        weeks = {kid["id"]: {"school": set(), "daycare": set()} for kid in kids}
+        for row in db.execute("SELECT * FROM child_week"):
+            if row["child_id"] in weeks:
+                weeks[row["child_id"]][row["day_type"]].add(row["weekday"])
+    return render_template("admin/week.html", kids=kids, weeks=weeks, errors=errors, icons=board_view.DAY_ICONS)
+
+
+def form_date(name: str) -> date:
+    try:
+        return date.fromisoformat(request.form.get(name, ""))
+    except ValueError:
+        abort(400)
+
+
+@bp.post("/adjust")
+def adjust():
+    """A preset button sends "stars|reason"; the free form sends its three fields.
+
+    When something is wrong, index() shows the form again as it was sent, with each message at its field."""
+    db, now = current()
+    sent = {"child": request.form.get("child_id", type=int), "stars": request.form.get("stars", "").strip()[:20],
+            "reason": request.form.get("reason", "").strip()[:200]}
+    child = db.execute("SELECT * FROM children WHERE id = ? AND active = 1", (sent["child"],)).fetchone()
+    preset = request.form.get("preset")
+    if preset:
+        stars, _, reason = preset.partition("|")
+        reason = reason.strip()[:200]
+    else:
+        stars, reason = sent["stars"], sent["reason"]
+    errors = {}
+    if child is None:
+        errors["child"] = "Choose a child first."
+    try:
+        amount = int(stars)
+    except ValueError:
+        amount = 0
+    if not preset and request.form.get("sign") == "minus":
+        amount = -abs(amount)
+    if not amount:
+        errors["stars"] = "Choose how many stars."
+    elif abs(amount) > forms.MAX_STARS:
+        errors["stars"] = f"That is more than {forms.MAX_STARS} stars."
+    if not reason:
+        errors["reason"] = "Please give a reason."
+    if not errors:
+        try:
+            posted = rules.adjust(db, child["id"], amount, reason, now)
+            flash(f"{child['name']}: {posted:+d} star{"" if abs(posted) == 1 else "s"}. {reason}")
+            return redirect(url_for("admin.index"))
+        except RuleError as error:
+            errors["child"] = str(error)  # this child has no stars to take away
+    session["adjust"] = sent | {"errors": errors}
+    return redirect(url_for("admin.index", _anchor="adjust"))
+
+
+# History -----------------------------------------------------------------------------
+
+@bp.get("/ledger")
+def ledger():
+    db, now = current()
+    kids = board_view.children(db)
+    chosen = next((k for k in kids if k["id"] == request.args.get("child", type=int)), kids[0] if kids else None)
+    rows = chosen and [dict(row, when=when(row["created_at"], now)) for row in db.execute(
+        """SELECT l.*, l.kind = 'adjustment' AND l.ref_type IS NULL AND NOT EXISTS
+                  (SELECT 1 FROM ledger u WHERE u.ref_type = 'ledger' AND u.ref_id = l.id) AS can_undo
+           FROM ledger l WHERE l.child_id = ? ORDER BY l.id DESC LIMIT 200""", (chosen["id"],))]
+    return render_template("admin/ledger.html", kids=kids, chosen=chosen, rows=rows or [],
+                           balance=chosen and rules.balance(db, chosen["id"]))
+
+
+@bp.post("/ledger/<int:ledger_id>/undo")
+def undo(ledger_id):
+    db, now = current()
+    try:
+        rules.undo_adjustment(db, ledger_id, now)
+        flash("Undone.")
+    except RuleError as error:
+        flash(str(error), "error")
+    return redirect(url_for("admin.ledger", child=request.form.get("child", type=int)))
+
+
+# Children ----------------------------------------------------------------------------
+
+PART_TITLES = {"skin": "Skin", "hair": "Hair", "haircolor": "Hair color", "mouth": "Mouth", "freckles": "Freckles",
+               "glasses": "Glasses", "clothes": "Clothes", "extra": "On the head", "size": "Size on the board"}
+
+
+@bp.get("/children")
+def children():
+    return render_template("admin/children.html", kids=board_view.children(get_db()))
+
+
+@bp.route("/children/<int:child_id>", methods=["GET", "POST"])
+def edit_child(child_id):
+    """The figure maker. Choices in the address are tried out; posting them saves them."""
+    db = get_db()
+    child = db.execute("SELECT * FROM children WHERE id = ? AND active = 1", (child_id,)).fetchone() or abort(404)
+    sent = request.values
+    parts = avatar.clean(sent if "skin" in sent else avatar.of(child) or {})
+    color = sent.get("color") if sent.get("color") in avatar.COLORS else child["color"]
+    if request.method == "POST":
+        db.execute("UPDATE children SET avatar = ?, color = ? WHERE id = ?", (json.dumps(parts), color, child_id))
+        flash(f"Saved: {child['name']}")
+        return redirect(url_for("admin.children"), 303)
+    groups = [{"title": "Favorite color, also for the clothes", "name": "color", "chosen": color, "options": [
+        {"value": c, "label": c, "whole": True, "url": avatar.address("everyday", c, parts)} for c in avatar.COLORS]}]
+    for part, title in PART_TITLES.items():
+        whole = part in ("clothes", "size")
+        groups.append({"title": title, "name": part, "chosen": parts[part], "options": [
+            {"value": value, "label": label, "whole": whole,
+             "url": avatar.address("everyday" if whole else "face", color, parts | {part: value})}
+            for value, label in avatar.PARTS[part].items()]})
+    return render_template("admin/_child_parts.html" if "HX-Request" in request.headers else "admin/child_form.html",
+                           child=child, parts=parts, color=color, groups=groups, address=avatar.address)
+
+
+# Jobs --------------------------------------------------------------------------------
+
+@bp.get("/tasks")
+def tasks():
+    db, now = current()
+    rows = db.execute(
+        """SELECT t.*, k.name, k.color, k.avatar, (SELECT group_concat(weekday) FROM task_days d WHERE d.task_id = t.id) AS days
+           FROM tasks t JOIN children k ON k.id = t.child_id AND k.active = 1
+           WHERE t.kind = 'chore' OR (t.kind = 'oneoff' AND t.due_date >= ?)
+           ORDER BY t.active DESC, k.sort, t.sort, t.id""",
+        ((now.date() - timedelta(days=14)).isoformat(),)).fetchall()
+    return render_template("admin/tasks.html", tasks=[dict(r, schedule=schedule(r, now.date()), due=time_label(r["due_time"]),
+                                       quick=time_label(r["quick_until"])) for r in rows])
+
+
+def time_label(text: str | None) -> str | None:
+    return board_view.label(dt.time.fromisoformat(text)) if text else None
+
+
+def schedule(row, today) -> str:
+    if "kind" in row.keys() and row["kind"] == "oneoff":
+        return day(row["due_date"], today)
+    return forms.schedule_names(row["days"], row["day_types"])
+
+
+def copy_of(db, table: str):
+    """The job or routine named in ?copy=, whose form is the start for a new one."""
+    return db.execute(f"SELECT * FROM {table} WHERE id = ?", (request.args.get("copy", type=int),)).fetchone()
+
+
+@bp.route("/tasks/new", methods=["GET", "POST"])
+def new_task():
+    db, now = current()
+    source = copy_of(db, "tasks")
+    form = forms.TaskForm.load(db, source) if source else forms.TaskForm.blank(now.date())
+    if request.method == "POST":
+        form = forms.TaskForm.read(request.form)
+        if not form.errors:
+            form.create(db, now)
+            flash(f"Added: {form.values['title']}")
+            return redirect(url_for("admin.tasks"))
+    return render_template("admin/task_form.html", form=form, task=None, kids=board_view.children(db))
+
+
+@bp.route("/tasks/<int:task_id>", methods=["GET", "POST"])
+def edit_task(task_id):
+    db, now = current()
+    task = db.execute("SELECT t.*, k.name FROM tasks t JOIN children k ON k.id = t.child_id WHERE t.id = ?",
+                      (task_id,)).fetchone() or abort(404)
+    form = forms.TaskForm.load(db, task)
+    if request.method == "POST":
+        form = forms.TaskForm.read(request.form, task)
+        if not form.errors:
+            form.update(db, task, now)
+            flash(f"Saved: {form.values['title']}")
+            return redirect(url_for("admin.tasks"))
+    return render_template("admin/task_form.html", form=form, task=task, kids=[])
+
+
+# Routines ------------------------------------------------------------------------------
+
+@bp.get("/routines")
+def routines():
+    db, _ = current()
+    rows = db.execute(
+        """SELECT r.*, (SELECT group_concat(weekday) FROM routine_days d WHERE d.routine_id = r.id) AS days,
+                  (SELECT COUNT(*) FROM routine_steps s WHERE s.routine_id = r.id AND s.active = 1) AS step_count,
+                  (SELECT group_concat(name, ', ') FROM (SELECT k.name FROM routine_children rc
+                     JOIN children k ON k.id = rc.child_id AND k.active = 1
+                     WHERE rc.routine_id = r.id ORDER BY k.sort)) AS names
+           FROM routines r ORDER BY r.active DESC, r.sort, r.id""").fetchall()
+    return render_template("admin/routines.html",
+                           routines=[dict(r, schedule=schedule(r, None),
+                                          quick=time_label(r["quick_until"])) for r in rows])
+
+
+@bp.route("/routines/new", methods=["GET", "POST"], defaults={"routine_id": None})
+@bp.route("/routines/<int:routine_id>", methods=["GET", "POST"])
+def edit_routine(routine_id):
+    db, _ = current()
+    if routine_id is None:
+        source = copy_of(db, "routines")
+        form = forms.RoutineForm.load(db, source) if source else forms.RoutineForm.blank()
+        for step in form.values["steps"]:
+            step["id"] = ""  # the copy gets its own steps
+    else:
+        routine = db.execute("SELECT * FROM routines WHERE id = ?", (routine_id,)).fetchone() or abort(404)
+        form = forms.RoutineForm.load(db, routine)
+    if request.method == "POST":
+        form = forms.RoutineForm.read(request.form)
+        if not form.errors:
+            form.save(db, routine_id)
+            flash(f"Saved: {form.values['title']}")
+            return redirect(url_for("admin.routines"))
+    return render_template("admin/routine_form.html", form=form, routine_id=routine_id,
+                           kids=board_view.children(db))

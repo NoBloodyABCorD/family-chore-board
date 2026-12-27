@@ -1,0 +1,368 @@
+/* Wall board. The rules at the top are for a tablet held upright, about 800 x 1280 CSS px. "Other screens" at the
+   end adapts them to phones, small tablets, screens on their side and big monitors.
+   Written for an older Android Chrome, so it avoids clamp(), min(), inset, flex gap, container queries and grid
+   on <button> (all Chrome 79 or later). No text is below 13px. */
+
+@font-face{font-family:'Baloo 2';src:url('../fonts/baloo2-var.woff2') format('woff2');font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:'Andika';src:url('../fonts/andika-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Andika';src:url('../fonts/andika-700.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
+
+:root{
+  --ink:#1c2733; --dim:#586676; --line:#e3ddcd; --card:#fffdf8; --bg:#f4efe2;
+  --done:#2f9e5f; --wait:#8f5809; --miss:#b52f43; --quest:#5b3fb8;
+}
+
+/* Child palettes: --kc is the band colour, --kt the darker shade used for text, --ks the soft fill. */
+.blue  {--kc:#2f7fd8; --kt:#1f66b8; --ks:#e6f0fb}
+.pink  {--kc:#c857a8; --kt:#a83a8a; --ks:#f9e8f4}
+.orange{--kc:#e08a2b; --kt:#a3570a; --ks:#fdf1de}
+.purple{--kc:#5b3fb8; --kt:#5b3fb8; --ks:#ece5fd}
+.red   {--kc:#d8433a; --kt:#a82a22; --ks:#fdebe4}
+.yellow{--kc:#eebc2a; --kt:#7c5a00; --ks:#fff6cf}
+.green {--kc:#3d9b52; --kt:#23703a; --ks:#e5f5e8}
+.teal  {--kc:#1f9a96; --kt:#0f6b69; --ks:#dff4f3}
+.gold  {--kc:#e0a83a; --kt:#8f5809; --ks:#fff0c4}
+
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:'Andika',Verdana,sans-serif; font-size:15px; font-weight:700; color:var(--ink);
+     background:var(--bg) radial-gradient(#e7e0cd 1.2px,transparent 1.2px); background-size:22px 22px;
+     padding:10px 14px; min-height:100vh}
+a{color:inherit; text-decoration:none}
+button{font:inherit; color:inherit; text-align:left; background:none; border:0; width:100%; cursor:pointer}
+a,button{-webkit-tap-highlight-color:transparent; touch-action:manipulation}
+a:focus-visible,button:focus-visible{outline:4px solid var(--quest); outline-offset:2px}
+h1,h2,.t,.goal-title,.goal-num,.kn,.av,.bank b,.tn,.tv,.sp{font-family:'Baloo 2','Andika',sans-serif; font-weight:800}
+.wrap{max-width:860px; margin:0 auto}
+.wrap > * + *,.head > * + *,.kid + .kid{margin-top:9px}
+.grow{flex:1; min-width:0}
+
+.i{width:1em; height:1em; display:inline-block; vertical-align:-.12em}
+.stars{white-space:nowrap}
+.stars .i{width:.72em; height:.72em; margin-left:.14em; vertical-align:0}
+.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap}
+
+/* ---------- top ---------- */
+.top{display:flex; align-items:center}
+.badge{width:48px; height:48px; margin-right:12px; border-radius:16px; background:#ffd768; display:flex; align-items:center;
+       justify-content:center; font-size:27px; box-shadow:0 3px 0 #e0b53d}
+h1{font-size:33px; line-height:1}
+.dayline{font-size:15px; color:var(--dim)}
+.clock{font-size:32px; line-height:1}
+.clock small{font-size:18px; margin-left:3px}
+
+/* ---------- family goals ---------- */
+.goals{display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); grid-gap:9px}
+.goals > *{min-width:0}
+.goal{display:flex; align-items:center; padding:7px 16px; border-radius:22px; border:2px solid #efcf7c;
+      background:linear-gradient(125deg,#fff6d9,#ffe9ac); box-shadow:0 3px 0 rgba(180,140,40,.16)}
+.goal.reached{background:linear-gradient(125deg,#eaf7ee,#c9efd6); border-color:#8fd3a8}
+.goal-ic{font-size:38px; line-height:1; margin-right:13px}
+.goal-top{display:flex; align-items:baseline}
+.goal-title{font-size:25px; line-height:1.05; margin-right:6px}
+.goal-tag{font-size:13px; color:#76550d; background:#fffdf6; border:1px solid #efcf7c; border-radius:99px;
+          padding:1px 9px; white-space:nowrap; vertical-align:2px}
+.goal-num{font-size:27px; line-height:1.05; white-space:nowrap; color:#6e500c}
+.goal-num small{font-size:17px; color:#76550d}
+.bar{display:block; border-radius:99px; background:#fffdf4; border:1px solid #efcf7c; overflow:hidden}
+.bar i{display:block; height:100%; border-radius:99px; background:#f2a52c}
+.goal-bar{height:16px; margin:4px 0}
+.goal-bar i{background:repeating-linear-gradient(115deg,#f2a52c 0 12px,#f7bf45 12px 24px)}
+.goal-bar{position:relative}
+.goal-bar b{position:absolute; top:0; bottom:0; width:3px; margin-left:-2px; background:var(--ink); opacity:.55}
+.goal-tiers{display:flex; flex-wrap:wrap; margin:0 -3px}
+.tier{margin:1px 3px; padding:0 8px; border-radius:99px; background:rgba(255,253,246,.85); font-size:14px; line-height:1.45; white-space:nowrap}
+.tier.got{background:#cdeed9; color:#1f6b42}
+.goal-meta{font-size:14px; line-height:1.3; color:#5f4f25}
+/* Several goals: each a little smaller. */
+.many .goal{padding:8px 12px 5px}
+.many .goal-ic{font-size:32px; margin-right:10px}
+.many .goal-title,.many .goal-num{font-size:21px}
+.many .goal-title{margin-right:3px}
+.many .goal-tag{padding:0 7px}
+.many .goal-num small{font-size:15px}
+.many .goal-bar{height:12px; margin:3px 0}
+.many .goal-meta{font-size:13px}
+/* Only the pictures of the tiers. The line below names the next one, and screen readers get all names. */
+.many .tier-name{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0)}
+
+/* ---------- child band ---------- */
+.kid{background:var(--card); border:2px solid var(--line); border-left:8px solid var(--kc); border-radius:24px; padding:6px 12px 7px}
+.kid{background:linear-gradient(var(--ks) 52px,var(--card) 84px)}
+.kids > section.kid{border-color:var(--kc)}
+.kid .kn{color:var(--kt)}
+.khead{display:flex; align-items:center; margin-bottom:5px}
+.av{width:44px; height:44px; margin-right:11px; border-radius:50%; background:var(--kt); color:#fff; display:flex;
+    align-items:center; justify-content:center; font-size:26px; line-height:1; flex:none}
+.av.pic{background:var(--ks); border:2px solid var(--kc); overflow:hidden}
+.av img{display:block; width:100%; height:100%}
+.kid .av.pic{width:52px; height:52px; margin:-3px 9px -3px -3px}
+.kn{font-size:28px; line-height:1}
+.ksub{font-size:14px; line-height:1.3; color:var(--dim)}
+.ksub b{color:var(--kt)}
+.ksub .day{display:inline-block; margin-right:3px; padding:0 8px; border-radius:99px; background:rgba(255,255,255,.75); color:var(--kt); white-space:nowrap}
+.bank{text-align:right; line-height:1}
+.bank b{font-size:36px; line-height:.9; color:var(--kt)}
+.bank > span{display:block; font-size:13px; color:var(--dim)}
+
+.tiles,.cards{display:grid; grid-gap:7px}
+.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cell{display:flex}
+.cell > *,.cell form > *{width:100%}
+
+.tile{display:block; background:#fff; border:2px solid #e0d9c7; border-radius:17px; padding:4px 10px 4px 7px}
+a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transform:scale(.98)}
+.tile-in,.step-in{display:flex; align-items:center; min-height:50px}
+.tic{width:42px; height:42px; margin-right:9px; border-radius:13px; background:var(--ks); display:flex; align-items:center;
+     justify-content:center; font-size:25px; line-height:1; flex:none}
+.words{flex:1; min-width:0}
+.tn{display:block; font-weight:700; font-size:20px; line-height:1.08}
+.tm{display:block; font-size:14px; line-height:1.25; color:var(--dim)}
+.tv{font-size:27px; line-height:1; margin-left:8px; white-space:nowrap}
+.chev{font-size:13px; margin-left:7px; color:#7b8794}
+.dots i{display:inline-block; width:10px; height:10px; margin-right:3px; border-radius:50%; background:#cfc6b0}
+.dots i.on{background:var(--kc)}
+
+.tile.quick{border-color:#f0cf7c; background:#fff7dd}
+.tile.quick .tv,.tile.quick .tm{color:var(--wait)}
+.tile.quick .tic{background:#ffe9a8}
+.tile.done{background:#eaf7ee; border-color:#bfe5cd}
+.tile.done .tic{background:#cdeed9}
+.tile.done .tn,.tile.done .tv{color:#1f6b42}
+.tile.done .tm{color:#2f6b4a}
+.tile.pending{background:#fff6e1; border:2px dashed #d0952a}
+.tile.pending .tic{background:#ffe9b0}
+.tile.pending .tn{color:#6f4a0c}
+.tile.pending .tv,.tile.pending .tm{color:var(--wait)}
+.tile.missed{background:#fdeced; border-color:#f2b8c0}
+.tile.missed .tic{background:#f8d5da}
+.tile.missed .tn{color:#8a2a39}
+.tile.missed .tv,.tile.missed .tm{color:var(--miss)}
+
+.tile.closed{background:#f3f0e8; border-color:#d8d1bf}
+.tile.closed .tic{background:#e6e1d3}
+.tile.closed .tn,.tile.closed .tv{color:var(--dim)}
+
+.notice{background:var(--card); border:2px solid var(--line); border-radius:22px; padding:8px 14px; font-size:16px; line-height:1.35}
+
+/* ---------- shop ---------- */
+.shop{border:2px solid var(--line); border-radius:22px; padding:6px 12px 9px; background:var(--card)}
+.strip-head{display:flex; align-items:baseline; margin-bottom:4px}
+.strip-head h2{font-size:23px; line-height:1.15; margin-right:9px; white-space:nowrap}
+.strip-head > span{font-size:13px; line-height:1.2; color:var(--dim)}
+.card{display:block; background:#fff; border:2px solid #e0d9c7; border-radius:16px; padding:6px 9px}
+.card-top{display:flex; align-items:center; justify-content:space-between}
+.card .tn{font-size:17px; margin-top:3px}
+.card .tm{font-size:13px}
+.card .av{display:inline-flex; width:24px; height:24px; margin:-4px 4px -4px 0; font-size:14px; vertical-align:middle; border-width:1px}
+.card .tv{font-size:23px; color:var(--wait)}
+.ric{font-size:24px; line-height:1.2}
+.reward.asked{background:#fff6e1; border:2px dashed #d0952a}
+.reward.asked .tm{color:var(--wait)}
+
+/* ---------- the children in the landscape ----------
+   The picture behind them is as wide as the page, and 800px wide on a phone: --u is one of its 800 pixels.
+   --x counts from its middle, and --y from its bottom to the feet. In an avatar.svg 12% of the height is below the feet.
+   .front repeats what stands at the front of the picture, such as the sunflowers, over the figures. */
+[class*="season-"]{position:relative}
+.friends{--u:1px; height:138px}
+.friends img,.front{position:absolute; z-index:-1}
+.friends img{left:50%; --w:66; bottom:calc((var(--y) - var(--w)*.05)*var(--u)); width:calc(var(--w)*var(--u)); margin-left:calc((var(--x) - var(--w)/2)*var(--u))}
+.friends .small{--w:57}
+.friends .tall{--w:75}
+.front{right:0; bottom:0; left:0; height:calc(144*var(--u)); --at:50% 0/calc(800*var(--u)) 100% no-repeat;
+  -webkit-mask:var(--front) var(--at); mask:var(--front) var(--at);
+  background:linear-gradient(var(--veil),var(--veil)), var(--front) var(--at)}
+.season-spring{--front:url(../img/avatars/front-spring.webp)}
+.season-summer{--front:url(../img/avatars/front-summer.webp)}
+.season-autumn{--front:url(../img/avatars/front-autumn.webp)}
+.season-winter{--front:url(../img/avatars/front-winter.webp)}
+/* As dark as the landscape gets in the rain. */
+.weather-rain .friends img{filter:brightness(.93)}
+.weather-storm .friends img{filter:brightness(.8) saturate(.85)}
+@media (min-width:561px){.friends{--u:.125vw; height:17.25vw}}
+/* A phone shows only the middle of the picture, so there they stand side by side. */
+@media (max-width:560px){
+  .friends{display:flex; align-items:flex-end; justify-content:center}
+  .friends img{position:static; flex:0 1 auto; min-width:0; margin:0}
+  .front{display:none}
+}
+
+/* The figures sway in the wind with the tree. "bend" is in themes/seasons.css. */
+@media (prefers-reduced-motion:no-preference){
+  .weather-wind .friends img{transform-origin:50% 100%; animation:bend 8s ease-in-out infinite}
+}
+
+/* ---------- sheets ---------- */
+.sheet-layer{position:fixed; top:0; right:0; bottom:0; left:0; z-index:10; display:flex; align-items:center; justify-content:center; padding:14px}
+.backdrop{position:absolute; top:0; right:0; bottom:0; left:0; background:rgba(28,39,51,.55)}
+.sheet{position:relative; width:100%; max-width:760px; max-height:100%; overflow:auto; background:var(--card);
+       border:3px solid var(--kc); border-radius:26px; padding:16px 18px}
+.sheet-head{display:flex; align-items:center; margin-bottom:12px}
+.sh-ic{width:58px; height:58px; margin-right:13px; border-radius:17px; background:var(--ks); display:flex; align-items:center;
+       justify-content:center; font-size:34px; line-height:1; flex:none}
+.sheet h2{font-size:29px; line-height:1.05}
+.sh-sub{font-size:16px; color:var(--dim)}
+.sh-close{width:56px; height:56px; margin-left:12px; border-radius:50%; border:2px solid #cfc6b0; background:#fff; display:flex;
+          align-items:center; justify-content:center; font-size:20px; flex:none}
+.step{display:block; background:#fff; border:2px solid #e0d9c7; border-radius:17px; padding:7px 12px; margin-bottom:9px}
+.step-in{min-height:58px}
+.step .tic{width:52px; height:52px; font-size:31px; margin-right:13px}
+.step .tn{font-size:23px}
+.sp{font-size:21px; color:var(--wait)}
+.scheck{width:38px; height:38px; margin-left:13px; border-radius:50%; border:3px solid #aab4bf; display:flex; align-items:center;
+        justify-content:center; font-size:20px; flex:none}
+.step.closed{background:#f3f0e8}
+.step.done{background:#eaf7ee; border-color:#bfe5cd}
+.step.done .tn,.step.done .sp{color:#1f6b42}
+.step.done .tic{background:#cdeed9}
+.step.done .scheck{background:var(--done); border-color:var(--done); color:#fff}
+.sheet-foot{font-size:16px; line-height:1.4; color:var(--dim)}
+.sheet-foot b{color:var(--wait)}
+.pick{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); grid-gap:10px; margin-bottom:12px}
+.who{border:3px solid var(--kc); border-radius:20px; background:var(--ks); padding:14px 10px; text-align:center}
+.sheet-head .av{width:58px; height:58px; margin:0 0 0 10px; font-size:32px}
+.who > *{display:block}
+.who .av{display:flex; width:84px; height:84px; margin:0 auto 8px; font-size:42px}
+.who .bar{height:14px; margin:9px 0 5px; background:#fff; border-color:var(--kc)}
+.who .bar i{background:var(--kc)}
+.who .tm{font-size:15px; color:var(--kt)}
+.who:disabled{background:#f3f0e8; border-color:#d8d1bf; cursor:default}
+.who:disabled .tm{color:var(--dim)}
+
+/* ---------- other screens ---------- */
+@media (max-width:700px){
+  .tn{font-size:17px}
+  .tv{font-size:23px}
+  .tm{font-size:13px}
+  .tic{width:36px; height:36px; font-size:21px; margin-right:7px}
+}
+/* A smaller tablet held upright: everything a little tighter, so a day fits without scrolling. */
+@media (min-width:561px) and (max-width:860px) and (max-height:1090px) and (orientation:portrait){
+  .wrap > * + *,.head > * + *,.kid + .kid{margin-top:6px}
+  .tiles .dots{display:none}
+  .tile-in{min-height:42px}
+  .tic{width:38px; height:38px}
+  .tiles,.cards{grid-gap:5px}
+  .kid{padding-top:4px; padding-bottom:5px}
+  .khead{margin-bottom:3px}
+  .card{padding:4px 7px}
+  .friends{height:14.5vw}
+  .friends img{--w:54}
+  .friends .small{--w:47}
+  .friends .tall{--w:61}
+}
+@media (min-width:561px) and (max-width:700px) and (orientation:portrait){
+  .tiles .dots{display:none}
+  .tile-in{min-height:39px}
+  .tic{width:34px; height:34px}
+  .card .tn{font-size:15px}
+  .card .tv{font-size:20px}
+}
+/* A phone held upright: one job on a line. */
+@media (max-width:560px){
+  .goals{grid-template-columns:1fr}
+  .tiles{grid-template-columns:1fr}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  h1{font-size:26px}
+  .strip-head{display:block}
+  .pick{grid-template-columns:repeat(auto-fit,minmax(84px,1fr)); grid-gap:7px}
+  .who{padding:10px 5px}
+  .who .av{width:62px; height:62px; font-size:32px}
+  .who .kn{font-size:21px}
+  .who .tm{font-size:13px}
+  .sheet{padding:13px 12px}
+  .sheet h2{font-size:23px}
+  .sh-sub{font-size:14px}
+  .sh-ic,.sheet-head .av.pic,.sheet-head .av{width:44px; height:44px; font-size:25px}
+  .sh-ic{margin-right:9px}
+  .sh-close{width:48px; height:48px; margin-left:8px}
+  .step{padding:5px 9px}
+  .step .tic{width:42px; height:42px; font-size:25px; margin-right:10px}
+  .step .tn{font-size:20px}
+}
+/* A narrow child's part has no room for the kind of day and the words after the week's stars. */
+@media (max-width:700px),(max-width:1500px) and (orientation:landscape){
+  .day ~ .wk{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0)}
+}
+/* A screen on its side: the goal beside the name, and the children next to each other. */
+@media (min-width:561px) and (orientation:landscape){
+  .wrap{max-width:1500px}
+  .head{display:flex; align-items:center}
+  .top{flex:2}
+  .head > .goals{flex:3; min-width:0; margin:0 0 0 16px}
+  .kids{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); grid-gap:9px}
+  .kid + .kid{margin-top:0}
+  .tiles{grid-template-columns:1fr}
+}
+/* Several goals need the whole width. */
+@media (min-width:561px) and (max-width:1199px) and (orientation:landscape){
+  .head.many{display:block}
+  .head.many > .goals{margin:6px 0 0}
+}
+/* Jobs go in two columns again when a child's part is wide enough, as with one or two children. */
+@media (min-width:900px) and (orientation:landscape){
+  .kids{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .tiles{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+}
+@media (min-width:561px) and (max-width:1100px) and (orientation:landscape){
+  .tiles .dots,.chev{display:none}
+  .tn{font-size:17px}
+  .tv{font-size:22px}
+  .tic{width:34px; height:34px; font-size:20px; margin-right:7px}
+}
+@media (min-width:561px) and (max-width:899px) and (orientation:landscape){
+  h1{font-size:22px}
+  .badge{width:38px; height:38px; margin-right:8px; font-size:21px}
+  .clock{font-size:24px}
+  .clock small{font-size:14px}
+  .dayline,.ksub{font-size:13px}
+  .kids{grid-gap:6px}
+  .kid{border-left-width:5px; padding-left:6px; padding-right:6px}
+  .kid .av.pic,.kid .av{width:38px; height:38px; margin:0 6px 0 0; font-size:22px}
+  .kn{font-size:21px}
+  .bank b{font-size:24px}
+  .tic{width:28px; height:28px; font-size:17px; border-radius:9px}
+  .tile{padding:3px 6px 3px 5px}
+  .tn{font-size:16px}
+  .tm{font-size:13px}
+  .tv{font-size:19px; margin-left:4px}
+}
+/* Little height, such as a tablet or a phone on its side: the shop is one line, and the figures are a bit smaller. */
+@media (min-width:561px) and (max-height:780px) and (orientation:landscape){
+  .shop{display:flex; align-items:center; padding:6px 10px}
+  .strip-head{margin:0}
+  .strip-head > span{display:none}
+  .cards{flex:1}
+  .card{position:relative; padding:4px 8px 4px 43px}
+  .card-top{float:right}
+  .ric{position:absolute; top:50%; left:8px; margin-top:-14px}
+  .card .tv{font-size:20px; line-height:1.2; margin-left:4px}
+  .card .tn{font-size:16px; margin:0}
+  .friends{height:14.5vw}
+  .friends img{--w:54}
+  .friends .small{--w:47}
+  .friends .tall{--w:61}
+  .wrap > * + *{margin-top:6px}
+  .top .badge{width:42px; height:42px}
+  .goal{padding:4px 12px}
+  .goal-title,.goal-num{font-size:21px}
+  .goal-bar{height:11px; margin:2px 0}
+  .goal-ic{font-size:30px}
+  .many .goal{padding:6px 12px 4px}
+  .goal-tiers + .goal-meta{display:none}
+  .tile-in{min-height:42px}
+  .tiles,.cards{grid-gap:5px}
+  .sheet-layer{padding:8px}
+  .sheet{padding:10px 14px}
+  .sheet-head{margin-bottom:7px}
+  .step{padding:3px 12px; margin-bottom:6px}
+  .step-in{min-height:50px}
+  .step .tic{width:44px; height:44px; font-size:27px}
+}
+/* Big screens are read from further away. The landscape already grows with the page. */
+@media (min-width:900px) and (min-height:1250px) and (orientation:portrait){.wrap{max-width:1000px} .wrap > :not(.friends),.sheet{zoom:1.12}}
+@media (min-width:1050px) and (min-height:1500px) and (orientation:portrait){.wrap{max-width:1200px} .wrap > :not(.friends),.sheet{zoom:1.35}}
+@media (min-width:1600px) and (min-height:850px) and (orientation:landscape){.wrap{max-width:1900px} .wrap > :not(.friends),.sheet{zoom:1.25}}
+@media (min-width:2300px) and (min-height:1200px) and (orientation:landscape){.wrap{max-width:2500px} .wrap > :not(.friends),.sheet{zoom:1.65}}
