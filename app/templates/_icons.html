@@ -1,5 +1,5 @@
 {# Icons. Plain emoji pass straight through. Two groups are drawn as inline SVG instead:
-   - symbols the bundled fonts do not contain (star, tick, cross, clock, chevron, back);
+   - symbols the bundled fonts do not contain (star, tick, lock, cross, clock, chevron, back);
    - pictures whose emoji are too new for an older Android (toothbrush, broom, basket, sock),
      which would show as empty boxes to a child who cannot read the label;
    - pictures for goals and rewards, some of which have no emoji at all. #}
@@ -9,6 +9,7 @@
   'cross': '<path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" d="M5 5l14 14M19 5L5 19"/>',
   'clock': '<g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2.5"/></g>',
   'chevron': '<path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M4 8.5l8 8 8-8"/>',
+  'lock': '<path fill="none" stroke="currentColor" stroke-width="3" d="M7 11V8a5 5 0 0 1 10 0v3"/><rect fill="currentColor" x="3.5" y="10.5" width="17" height="12" rx="3"/>',
   'back': '<path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M8 3.5L3 8.500l5 5M3.500 8.500H14a6 6 0 0 1 0 12H8"/>',
   'toothbrush': '<path fill="none" stroke="#2f7fd8" stroke-width="4.4" stroke-linecap="round" d="M3 17.5h18"/><path fill="#fff" stroke="#6b8197" stroke-width="1.3" d="M11.5 7.5h10v8h-10z"/><path stroke="#6b8197" stroke-width="1.3" d="M14.8 7.5v8M18.2 7.5v8"/><path fill="#45b8b3" d="M11 8c-.4-3.6 2.5-2.6 3.6-4.5 1.5 2 7.4-.4 7.4 4.500z"/>',
   'broom': '<path stroke="#a86a2c" stroke-width="2.6" stroke-linecap="round" d="M20.5 2.5L12.5 11.5"/><path fill="#f0b53c" stroke="#a86a0c" stroke-width="1.2" stroke-linejoin="round" d="M9.5 9.5l5.2 4.7c-.6 4.3-3.6 7.3-7.7 7.8L1.8 17c3.3-.8 5.6-3.2 7.7-7.5z"/><path fill="none" stroke="#a86a0c" stroke-width="1.2" stroke-linecap="round" d="M11 14.5l-4 5.3M8.5 13l-3.8 4.5"/><path stroke="#c23a4e" stroke-width="2.2" stroke-linecap="round" d="M9.4 9.7l5.2 4.6"/>',
@@ -33,6 +34,10 @@
   {%- else -%}
     <span aria-hidden="true">{{ name }}</span>
   {%- endif -%}
+{%- endmacro %}
+{# The sign for a level: always this shape and never a star, so that a level does not look like a price. #}
+{% macro level_sign(n) -%}
+<span class="level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.500L21.500 7v10L12 22.500 2.500 17V7z"/></svg><b><span class="sr">level </span>{{ n }}</b></span>
 {%- endmacro %}
 {# A number of stars. Screen readers hear "stars". #}
 {% macro stars(n) -%}

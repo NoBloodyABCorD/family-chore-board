@@ -5,8 +5,9 @@
 {% macro pieces(list) %}
 {% for g in list %}
 <li class="{{ g.state }}">{{ gear_icon(hero.theme, g.key, kid.color) }}
-  {%- if g.state in ('next', 'later') %}<span><span class="sr">{{ g.name }} at level</span><i>{{ icon('star') }}</i> {{ g.level }}</span>
-  {%- else %}<span>{{ g.name }}</span>{% if g.state != 'got' %}<b>{{ icon('⏳' if g.state == 'tired' else '💤') }}<span class="sr">{{ 'almost worn out' if g.state == 'tired' else 'worn out' }}</span></b>{% endif %}{% endif %}</li>
+  <span>{{ g.name }}</span>
+  {%- if g.state in ('next', 'later') %}{{ level_sign(g.level) }}<b>{{ icon('lock') }}</b>
+  {%- elif g.state != 'got' %}<b>{{ icon('⏳' if g.state == 'tired' else '💤') }}<span class="sr">{{ 'almost worn out' if g.state == 'tired' else 'worn out' }}</span></b>{% endif %}</li>
 {% endfor %}
 {% endmacro %}
 <div class="sheet-layer {{ kid.color }}">
@@ -16,18 +17,24 @@
     <div class="hero-me">
       <div class="hero-pic">
         <img src="{{ hero.picture }}" alt="">
-        <div class="hero-level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.600 7.200.900-5.300 5 1.400 7.100L12 17.900l-6.400 3.500L7 14.300l-5.300-5 7.200-.900z"/></svg><b><span class="sr">Level </span>{{ hero.level }}</b></div>
+        <div class="hero-level">{{ level_sign(hero.level) }}</div>
       </div>
       <div class="hero-name"><h2 id="sheet-title">{{ kid.name }}</h2><span class="rank">{{ hero.rank }}</span>
       </div>
       <form class="hero-themes" method="post" action="/hero/{{ kid.id }}/theme" hx-post="/hero/{{ kid.id }}/theme" hx-target="#sheet">
-        {% for t in hero.themes %}<button name="theme" value="{{ t.key }}" aria-label="{{ t.name }}{% if not t.open %}, at level {{ t.level }}{% endif %}"{% if t.key == hero.theme %} aria-pressed="true"{% elif not t.open %} disabled{% endif %}>{{ icon(t.icon) }}{% if not t.open %}<small>{{ icon('star') }}{{ t.level }}</small>{% endif %}</button>{% endfor %}
+        {% for t in hero.themes %}<button name="theme" value="{{ t.key }}" aria-label="{{ t.name }}{% if not t.open %}, at level {{ t.level }}{% endif %}"{% if t.key == hero.theme %} aria-pressed="true"{% elif not t.open %} disabled{% endif %}>{{ icon(t.icon) }}{% if not t.open %}{{ level_sign(t.level) }}{% endif %}</button>{% endfor %}
       </form>
       <div class="hero-xp">
         <span class="bar"><i style="width:{{ hero.percent }}%"></i></span>
-        <span class="lv">{{ hero.level + 1 }}</span>
+        {{ level_sign(hero.level + 1) }}
+        {% if hero.next %}
+        {% for n in range(hero.level + 2, hero.next.level) %}<i class="between"></i>{% endfor %}
+        {% if hero.next.level > hero.level + 1 %}{{ level_sign(hero.next.level) }}{% endif %}
+        <span class="present">{{ gear_icon(hero.theme, hero.next.key, kid.color) }}</span>
+        {% endif %}
       </div>
       <p class="hero-go"><b>{{ stars(hero.to_go) }}</b> to level {{ hero.level + 1 }} <span>{{ stars(hero.earned) }} earned ever</span></p>
+      {% if hero.next %}<p class="hero-next">At level {{ hero.next.level }} you get: <b>{{ hero.next.name }}</b>. You keep your stars!</p>{% endif %}
       {% if not hero.made %}<p class="hero-go">Ask a grown-up to make your own figure.</p>{% endif %}
       {% if hero.hearts.target %}
       <div class="hearts">
@@ -50,11 +57,11 @@
     </div>
     </div>
     <div class="hero-more">
-      <h3>My gear</h3>
+      <h3>My gear <small>you get these with levels</small></h3>
       <ul class="gear">{{ pieces(hero.gear) }}</ul>
       {% if hero.gear|selectattr('state', 'equalto', 'worn-out')|list %}<p class="hint">{{ icon('💤') }} A good day wakes your gear up again.</p>
       {% elif hero.gear|selectattr('state', 'equalto', 'tired')|list %}<p class="hint">{{ icon('⏳') }} Getting tired. A good day helps.</p>{% endif %}
-      <h3>My pets and places</h3>
+      <h3>My pets and places <small>you get these with levels</small></h3>
       <ul class="gear world">{{ pieces(hero.world) }}</ul>
       {% if hero.perks %}
       <h3>My treats</h3>
@@ -68,7 +75,7 @@
       <ul class="perks">
         {% for p in hero.perks %}
         {% set words %}<span class="tic">{{ icon(p.icon) }}</span><span class="words"><span class="tn">{{ p.title }}</span>
-          <span class="tm">{% if p.state == 'given' %}{{ icon('tick') }} had it{% elif p.state == 'ready' %}ask a grown-up!{% elif p.state == 'open' %}tap to pick{% elif p.state == 'picked' %}{{ icon('tick') }} picked{% elif p.state == 'later' %}level {{ p.level }}{% elif not p.small %}<span class="bar"><i style="width:{{ p.fill.have * 100 // p.fill.need }}%"></i></span>{{ p.fill.have }} / {{ p.fill.need }} good days{% else %}{{ icon('⏳') }}<span class="sr">fills up with good days</span>{% endif %}</span></span>{% endset %}
+          <span class="tm">{% if p.state == 'given' %}{{ icon('tick') }} had it{% elif p.state == 'ready' %}ask a grown-up!{% elif p.state == 'open' %}tap to pick{% elif p.state == 'picked' %}{{ icon('tick') }} picked{% elif p.state == 'later' %}{{ icon('lock') }} opens at level {{ p.level }}{% elif not p.small %}<span class="bar"><i style="width:{{ p.fill.have * 100 // p.fill.need }}%"></i></span>{{ p.fill.have }} / {{ p.fill.need }} good days{% else %}{{ icon('⏳') }}<span class="sr">fills up with good days</span>{% endif %}</span></span>{% if p.state == 'later' %}{{ level_sign(p.level) }}{% endif %}{% endset %}
         <li class="{{ p.state }}">
           {%- if p.state in ('open', 'picked') %}{% set to = '/hero/%d/perk/%d/%s'|format(kid.id, p.id, 'pick' if p.state == 'open' else 'back') %}
           <form method="post" action="{{ to }}" hx-post="{{ to }}" hx-target="#sheet"><button{% if p.state == 'picked' %} aria-pressed="true"{% endif %}>{{ words }}</button></form>

@@ -328,11 +328,12 @@ def page(db, child, now) -> dict:
         coming = next((p for p in kind if p["state"] == "later"), None)
         if coming:
             coming["state"] = "next"
+    coming = min((p for p in gear + world if p["level"] > level), key=lambda p: p["level"], default=None)
     parts = avatar.of(child) or avatar.clean({})
     return {
         "level": level, "rank": RANKS[theme][sum(level >= at for at in RANK_LEVELS) - 1], "earned": earned,
         "to_go": end - earned, "percent": (earned - start) * 100 // (end - start),
-        "gear": gear, "world": world, "theme": theme, "hearts": energy, "all_hearts": HEARTS,
+        "gear": gear, "world": world, "next": coming, "theme": theme, "hearts": energy, "all_hearts": HEARTS,
         "themes": [dict(t, key=key, open=level >= t["level"]) for key, t in THEMES.items()],
         "perks": perks(db, child["id"], level, now), "pick": small_pick(db, child["id"], now),
         "badges": badges(db, child["id"]),

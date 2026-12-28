@@ -339,3 +339,15 @@ def test_parents_set_the_good_days(house, perks):
 def test_ranks_follow_the_theme():
     assert hero.RANKS.keys() == hero.THEMES.keys()
     assert {len(names) for names in hero.RANKS.values()} == {len(hero.RANK_LEVELS)}
+
+
+def test_a_level_never_looks_like_a_price(house):
+    client = house.app.test_client()
+    rules.adjust(house.db, 1, 60, "A good start", at(9))  # level 3
+    hero.pick_theme(house.db, 1, "fox")
+    page = client.get("/hero/1").text
+    assert "At level 4 you get: <b>Fox cub</b>" in page
+    gear = page[page.index("My gear"):page.index("My badges")]
+    assert "Snow fox" in gear and "M12 1.8l3.1" not in gear  # what is still locked has its name, and no star anywhere
+    rules.adjust(house.db, 1, 4600, "A very good start", at(9))  # level 30, nothing left to come
+    assert "you get: <b>" not in client.get("/hero/1").text

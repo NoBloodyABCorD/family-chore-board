@@ -1,4 +1,4 @@
 {# A sheet over the board. One left alone for two minutes closes itself. #}
-{% from "_icons.html" import icon, stars %}
+{% from "_icons.html" import icon, level_sign, stars %}
 <span hx-get="/sheet/close" hx-trigger="load delay:120s" hx-target="#sheet"></span>
 {% include "_sheet_" ~ sheet.kind ~ ".html" %}
