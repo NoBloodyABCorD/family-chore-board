@@ -255,6 +255,13 @@ def take_back(completion_id):
     return board_or_home(db, now, close_sheet=True)
 
 
+@bp.get("/goal/<int:goal_id>")
+def goal(goal_id):
+    """Who put how many stars into a family goal."""
+    db, now = current()
+    return sheet_or_page(db, now, {"kind": "goal", "goal": board_view.goal_jar(db, goal_id, now) or abort(404)})
+
+
 def prizes_sheet(db, child_id):
     child = next((c for c in board_view.children(db) if c["id"] == child_id), None) or abort(404)
     return {"kind": "prizes", "kid": child, "has": rules.available(db, child_id), "rewards": board_view.rewards(db)}

@@ -718,16 +718,20 @@ def goal_tiers(goal) -> list[dict]:
     return [{"title": goal["title"], "icon": goal["icon"], "target": goal["target"]}, *json.loads(goal["tiers"])]
 
 
-def goal_progress(db, goal) -> int:
-    """Jobs and manual awards less missed jobs, for all children. Spending and manual
+def goal_shares(db, goal) -> dict[int, int]:
+    """What each child brought, by id: jobs and manual awards less missed jobs. Spending and manual
     deductions are not counted, and whatever was undone does not count at all."""
-    total = db.execute(
-        f"""SELECT COALESCE(SUM(l.delta), 0) FROM ledger l
+    return dict(tuple(row) for row in db.execute(
+        f"""SELECT l.child_id, SUM(l.delta) FROM ledger l
            WHERE l.on_date BETWEEN ? AND ? AND {NOT_UNDONE}
              AND (l.kind IN ('earn','bonus','quest','penalty')
-                  OR (l.kind = 'adjustment' AND l.delta > 0 AND l.ref_type IS NULL))""",
-        (goal["starts_on"], goal["ends_on"])).fetchone()[0]
-    return max(0, total)
+                  OR (l.kind = 'adjustment' AND l.delta > 0 AND l.ref_type IS NULL))
+           GROUP BY l.child_id""", (goal["starts_on"], goal["ends_on"])))
+
+
+def goal_progress(db, goal) -> int:
+    """All children together."""
+    return max(0, sum(goal_shares(db, goal).values()))
 
 
 def _goals_to_repeat(db, now) -> list[sqlite3.Row]:

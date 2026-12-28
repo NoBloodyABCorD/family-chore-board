@@ -246,12 +246,27 @@ def _goal(db, goal, now) -> dict:
                   mark=t["target"] * 100 // top) for t in tiers]
     ends = date.fromisoformat(goal["ends_on"])
     left = (ends - now.date()).days
-    return {"title": goal["title"], "icon": goal["icon"] or "⭐", "tiers": tiers, "earned": earned, "target": top,
+    return {"id": goal["id"], "title": goal["title"], "icon": goal["icon"] or "⭐", "tiers": tiers, "earned": earned, "target": top,
             "period": "this week" if goal["repeats_weekly"] else
                       f"{left} days" if left > 1 else "1 day left" if left else "last day",
             "ends": f"{ends:%A} night" if left < 7 else f"{ends:%B} {ends.day}",
             "percent": min(100, earned * 100 // top),
             "next": next((t for t in tiers if not t["reached"]), None)}  # None: all of it is reached
+
+
+def goal_jar(db, goal_id, now) -> dict | None:
+    """A running goal, with what each child put in. The children stay in their usual order, whoever has more."""
+    row = next((g for g in rules.running_goals(db, now) if g["id"] == goal_id), None)
+    if not row:
+        return None
+    goal, shares = _goal(db, row, now), rules.goal_shares(db, row)
+    givers = [dict(c, gave=max(0, shares.get(c["id"], 0))) for c in db.execute("SELECT * FROM children ORDER BY sort, id")
+              if c["active"] or shares.get(c["id"], 0) > 0]  # the stars of a child who left the board still count
+    given = sum(c["gave"] for c in givers)
+    for child in givers:
+        child["height"] = round(child["gave"] * goal["percent"] / given, 2) if given else 0
+    # Missed jobs can cost a child more than they brought. The others' stars then add up to more than the goal has.
+    return dict(goal, givers=givers, lost=given - goal["earned"])
 
 
 def rewards(db) -> list[dict]:

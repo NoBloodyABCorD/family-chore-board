@@ -82,6 +82,13 @@ def test_reward_request_reaches_the_parents(house, client):
     assert [r["child_id"] for r in house.db.execute("SELECT * FROM redemptions")] == [1]
 
 
+def test_a_goal_opens_its_jar(house, client):
+    assert 'href="/goal/1"' in text(client.get("/"))
+    jar = text(client.get("/goal/1", headers=HTMX))
+    assert "Movie trip" in jar and "no stars yet" in jar and "<html" not in jar
+    assert "<html" in text(client.get("/goal/1")) and client.get("/goal/99").status_code == 404
+
+
 def test_a_childs_stars_open_the_prizes(house, client):
     house.earn(1, 20, at(9))
     board = text(client.get("/"))

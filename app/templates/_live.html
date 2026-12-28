@@ -18,7 +18,7 @@
 {% if goals %}
 <div class="goals">
   {% for goal in goals %}
-  <section class="goal{% if not goal.next %} reached{% endif %}">
+  <a class="goal{% if not goal.next %} reached{% endif %}" href="/goal/{{ goal.id }}" hx-get="/goal/{{ goal.id }}" hx-target="#sheet">
     <div class="goal-ic">{{ icon(goal.icon if goal.next else '🎉') }}</div>
     <div class="grow">
       <div class="goal-top">
@@ -37,7 +37,8 @@
         {%- else %}All together: <b>{{ stars(goal.next.to_go) }}</b> more to go by {{ goal.ends }}.{% endif -%}
       </div>
     </div>
-  </section>
+    <span class="chev">{{ icon('chevron') }}</span>
+  </a>
   {% endfor %}
 </div>
 {% endif %}

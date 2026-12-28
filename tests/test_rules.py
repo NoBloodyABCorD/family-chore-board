@@ -464,6 +464,26 @@ def test_goal_counts_awards_and_misses_but_not_manual_deductions(house):
     assert (house.goal(at(17)), house.balance(2)) == (3, 1)
 
 
+def test_the_jar_shows_what_each_child_put_in_and_never_ranks_them(house):
+    house.earn(1, 5, at(10))
+    house.earn(2, 20, at(10))
+    rules.adjust(house.db, 2, -4, "Took a toy", at(11))
+    goal = rules.running_goals(house.db, at(12))[0]
+    jar = lambda: board_view.goal_jar(house.db, goal["id"], at(20))
+    assert [(c["name"], c["gave"]) for c in jar()["givers"]] == [("Otis", 5), ("Wren", 20), ("Juniper", 0)]
+    assert (jar()["earned"], jar()["lost"]) == (25, 0)
+    assert sum(c["height"] for c in jar()["givers"]) == jar()["percent"] == 5
+    # A child who only lost stars, here some from before this goal, is at 0 and not below. A child who left the board
+    # keeps their part.
+    rules.adjust(house.db, 3, 5, "Kind words", at(12, day=date(2026, 12, 24)))
+    house.task(3, 10, miss_penalty=3, due_time="17:00")
+    rules.sweep(house.db, at(18))
+    house.db.execute("UPDATE children SET active = 0 WHERE id = 2")
+    assert [c["gave"] for c in jar()["givers"]] == [5, 20, 0]
+    assert (jar()["earned"], jar()["lost"]) == (22, 3)
+    assert board_view.goal_jar(house.db, 99, at(20)) is None
+
+
 def test_the_goal_week_ends_friday_and_a_late_approval_counts_for_the_day_of_the_tap(house):
     friday, saturday = date(2027, 1, 1), date(2027, 1, 2)
     tap = rules.tap_task(house.db, house.task(1), friday, at(21, day=friday))

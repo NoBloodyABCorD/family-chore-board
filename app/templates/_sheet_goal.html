@@ -1,0 +1,40 @@
+{# A family goal as a jar that the children fill together. Expects: sheet.goal, from board_view.goal_jar.
+   The children are in their usual order and all rows look alike, so that it does not read as a contest. #}
+{% from "_face.html" import face %}
+{% set g = sheet.goal %}
+{# On opening, the stars drop in one child after the other, from the bottom layer up. --n is a child's turn, and --s the
+   seconds each one gets: less with many children, so that it stays short. #}
+{% set turns = g.givers|selectattr('gave')|map(attribute='id')|list|reverse|list %}
+<div class="sheet-layer gold">
+  <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <div class="sh-ic">{{ icon(g.icon) }}</div>
+      <div class="grow">
+        <h2 id="sheet-title">{{ g.title }}</h2>
+        <div class="sh-sub">{% if g.next %}{{ stars(g.earned) }} in the jar, {{ stars(g.next.to_go) }} more{% if g.tiers|length > 1 %} for {{ g.next.title }}{% endif %} by {{ g.ends }}{% else %}{{ stars(g.earned) }} in the jar. It is full!{% endif %}</div>
+      </div>
+      <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
+    </div>
+    <div class="jar-row" style="--turns:{{ turns|length }}; --s:{{ [0.6, 2.4 / (turns|length or 1)]|min }}s">
+      <div class="jar" aria-hidden="true">
+        <div class="jar-in">
+          {% for c in g.givers if c.gave %}<i class="{{ c.color }}" style="height:{{ c.height }}%; --n:{{ turns.index(c.id) }}"></i>{% endfor %}
+          {% set fill = namespace(top=0) %}
+          {% for c in g.givers|reverse if c.gave %}{% set fill.top = fill.top + c.height %}
+          <div class="drop {{ c.color }}" style="bottom:{{ [fill.top, 92]|min }}%; --n:{{ loop.index0 }}">{% for _ in range(5) %}{{ icon('star') }}{% endfor %}</div>{% endfor %}
+        </div>
+        <div class="marks">{% for t in g.tiers %}<div class="mark{% if t.reached %} got{% endif %}" style="bottom:{{ t.mark }}%"><span>{{ icon(t.icon) }}<small>{{ stars(t.target) }}</small></span></div>{% endfor %}</div>
+      </div>
+      <ul class="givers">
+        {% for c in g.givers %}
+        <li class="{{ c.color }}"{% if c.gave %} style="--n:{{ turns.index(c.id) }}"{% endif %}>{{ face(c) }}<div class="grow"><span class="kn">{{ c.name }}</span>{% if c.gave %}<b>{{ stars(c.gave) }}</b>{% else %}<small>no stars yet</small>{% endif %}</div></li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="sheet-foot">
+      {%- if g.lost > 0 %}{{ stars(g.lost) }} fell out of the jar for missed jobs. {% endif -%}
+      {%- if g.next %}Every star helps. You fill the jar together!{% else %}You did it together! {{ icon('🎉') }}{% endif -%}
+    </div>
+  </section>
+</div>

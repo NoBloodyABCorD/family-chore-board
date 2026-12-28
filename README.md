@@ -254,6 +254,8 @@ Your family's details stay in the `data` folder, which git ignores.
 - Several goals can run at once, such as one for this week and one for next month. Every star counts toward each of
   them.
 - A goal can have tiers, so that more stars bring something extra.
+- A tap on a goal opens it as a jar, with the stars each child put in as a layer in their colour. The children are
+  always in the same order, whoever has more.
 
 </details>
 
