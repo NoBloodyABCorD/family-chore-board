@@ -52,7 +52,8 @@ next good days wake it.
 
 ## Jobs that fit real days
 
-Big pictures and few words, for children who are still learning to read. A job can be worth more before a set time.
+Big pictures and few words, for children who are still learning to read. A job can be worth more before a set time. Stars burst
+out when a job is tapped and fly to the child when a parent says yes, and a new level or a full goal brings confetti.
 
 <table>
 <tr>

@@ -32,12 +32,38 @@ def board(db, now: datetime) -> dict:
     """Everything the board needs."""
     hour, ampm = clock(now)
     return {
-        "family_name": get_setting(db, "family_name", "Our family"),
+        "now": now, "family_name": get_setting(db, "family_name", "Our family"),
         "day_label": day_label(now.date()), "clock": hour, "clock_ampm": ampm,
         "on": now.date().isoformat(), "skip_day": rules.is_skip_day(db, now.date()),
         "goals": [_goal(db, g, now) for g in rules.running_goals(db, now)], "kids": kids(db, now),
         "quests": [dict(q, last=_until(q["until"], now)) for q in quests.on_board(db, now)],
     }
+
+
+def celebrate(db, view: dict, seen: int | None, just: tuple | None) -> None:
+    """Mark what moves this once, in what board() returned.
+
+    seen: the last ledger line this screen has shown. Stars that came in since are news, on each screen for itself.
+    A page that was just loaded has seen nothing and celebrates nothing.
+    just: the tap this answers, as ("tap", completion id), or the quest a child took, as ("claim", claim id)."""
+    news = rules.stars_since(db, seen) if seen is not None else []
+    paid = {n["ref_id"] for n in news if n["ref_type"] == "completion"}
+    for kid in view["kids"]:
+        kid["got"] = sum(n["delta"] for n in news if n["child_id"] == kid["id"])
+        for tile in kid["shown"]:
+            if just and tile.get("tap" if just[0] == "tap" else "claim") == just[1]:
+                tile["move"] = just[0]
+                kid["hops"] = True
+            elif tile.get("tap") in paid and tile["state"] == "done":
+                tile["move"] = "paid"
+    if not news:
+        return
+    for goal, row in zip(view["goals"], rules.running_goals(db, now=view["now"])):
+        before = rules.goal_progress(db, row, seen)
+        if goal["earned"] > before:
+            percent = min(100, before * 100 // goal["target"])
+            goal["from"] = round(100 - percent * 100 / goal["percent"]) if goal["percent"] else 0
+            goal["won"] = any(before < t["target"] <= goal["earned"] for t in goal["tiers"])
 
 
 def kids(db, now) -> list[dict]:
@@ -133,6 +159,7 @@ def task_tile(db, row, now) -> dict | None:
                     back=tap["id"] if still_open else None)
         for choice in tile["choices"]:
             choice["chosen"] = choice["id"] == tap["option_id"]
+        tile["tap"] = tap["id"]
         added = rules.tapped_extras(db, tap["id"])
         tile["added"] = [e["icon"] or "⭐" for e in added if e["granted"]]
         tile["base"] = tap["value"] - sum(e["worth"] for e in added if e["granted"])
@@ -171,7 +198,7 @@ def _each_time(db, tile, task, now) -> dict | None:
     if taps and (closed or rules.resting(taps[-1], now)):
         last = (waiting or taps)[-1] if closed else taps[-1]
         pending = last["status"] == "pending"
-        tile.update(state="pending" if pending else "done", quick=False, value=last["value"],
+        tile.update(state="pending" if pending else "done", quick=False, value=last["value"], tap=last["id"],
                     at=label(rules.from_utc(last["created_at"], now)), back=last["id"] if pending and not closed else None,
                     ended=rules.closes_at(db, task, today) if closed and not pending else None)
     elif closed:
@@ -199,7 +226,7 @@ def quest_tile(row, now) -> dict:
     done = row["status"] == "approved"
     ends = rules.quest_end(row, now)
     until = _until(ends, now)
-    return {"id": row["claim_id"], "title": row["title"], "icon": row["icon"] or "⭐", "routine": False, "quest": True,
+    return {"id": row["claim_id"], "claim": row["claim_id"], "tap": row["tap_id"], "title": row["title"], "icon": row["icon"] or "⭐", "routine": False, "quest": True,
             "state": "done" if done else "pending" if row["status"] else "open", "quick": False, "choice": None, "pick": False,
             "value": row["points"] if row["value"] is None else row["value"], "due": None,
             "note": None if row["status"] else f"quest · until {until}" if until else "quest",

@@ -1,7 +1,7 @@
 {# One child's band. Expects: kid. What is done or expired fades from it and stays behind the line at the bottom. #}
 {% from "_face.html" import face %}
 <section class="kid {{ kid.color }}" id="kid-{{ kid.id }}">
-  <div class="khead">
+  <div class="khead{% if kid.got %} paid{% endif %}">
     <a class="me" href="/hero/{{ kid.id }}" hx-get="/hero/{{ kid.id }}" hx-target="#sheet">
       {{ face(kid) }}
       <div class="grow">
@@ -14,6 +14,7 @@
     {% else %}
     <div class="bank"><b>{{ stars(kid.balance) }}</b><span>to spend</span></div>
     {% endif %}
+    {% if kid.got %}<span class="gain" aria-hidden="true">{% for _ in range(5) %}{{ icon('star') }}{% endfor %}<b>+{{ stars(kid.got) }}</b></span>{% endif %}
   </div>
   <div class="tiles">
     {% for tile in kid.shown %}<div class="cell{% if tile.leaves %} leaving" style="animation-delay:{{ tile.leaves - 1 }}s{% endif %}">{% include "_tile.html" %}</div>{% endfor %}

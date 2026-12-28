@@ -2,9 +2,10 @@
 {% from "_gear.html" import gear_icon %}
 {% macro count(n, word) %}{{ n }} {{ word }}{{ "s" if n != 1 }}{% endmacro %}
 {% set kid, hero = sheet.kid, sheet.hero %}
+{% set party = hero.new_level and sheet.opening %}
 {% macro pieces(list) %}
 {% for g in list %}
-<li class="{{ g.state }}">{{ gear_icon(hero.theme, g.key, kid.color) }}
+<li class="{{ g.state }}" style="--n:{{ loop.index0 }}">{{ gear_icon(hero.theme, g.key, kid.color) }}
   <span>{{ g.name }}</span>
   {%- if g.state in ('next', 'later') %}{{ level_sign(g.level) }}<b>{{ icon('lock') }}</b>
   {%- elif g.state != 'got' %}<b>{{ icon('⏳' if g.state == 'tired' else '💤') }}<span class="sr">{{ 'almost worn out' if g.state == 'tired' else 'worn out' }}</span></b>{% endif %}</li>
@@ -17,7 +18,8 @@
     <div class="hero-me">
       <div class="hero-pic">
         <img src="{{ hero.picture }}" alt="">
-        <div class="hero-level">{{ level_sign(hero.level) }}</div>
+        <div class="hero-level">{{ level_sign(hero.level) }}{% if party %}{{ burst() }}{% endif %}</div>
+        {% if hero.new_level %}<div class="new-level">New level!</div>{% endif %}
       </div>
       <div class="hero-name"><h2 id="sheet-title">{{ kid.name }}</h2><span class="rank">{{ hero.rank }}</span>
       </div>
@@ -38,7 +40,7 @@
       {% if not hero.made %}<p class="hero-go">Ask a grown-up to make your own figure.</p>{% endif %}
       {% if hero.hearts.target %}
       <div class="hearts">
-        <span class="hs"><span class="sr">{{ hero.hearts.left }} of {{ hero.all_hearts }} hearts</span>{% for n in range(hero.all_hearts) %}<svg{% if n < hero.hearts.left %} class="on"{% endif %} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C-3 11 3 1 12 7.500C21 1 27 11 12 21Z"/></svg>{% endfor %}</span>
+        <span class="hs"><span class="sr">{{ hero.hearts.left }} of {{ hero.all_hearts }} hearts</span>{% for n in range(hero.all_hearts) %}<svg{% if n < hero.hearts.left %} class="on" style="--n:{{ n }}"{% endif %} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C-3 11 3 1 12 7.500C21 1 27 11 12 21Z"/></svg>{% endfor %}</span>
         {% set good = hero.hearts.today >= hero.hearts.target %}
         <span class="day{% if good %} good{% endif %}"><span class="bar"><i style="width:{{ [100, hero.hearts.today * 100 // hero.hearts.target]|min }}%"></i></span>
           <span>today {{ hero.hearts.today }} / {{ stars(hero.hearts.target) }}{% if good %} {{ icon('tick') }}{% endif %}</span></span>
@@ -96,4 +98,5 @@
       </ul>
     </div>
   </section>
+  {% if party %}{{ confetti() }}{% endif %}
 </div>

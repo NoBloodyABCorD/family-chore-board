@@ -28,14 +28,16 @@ def page_date() -> date:
         abort(400)
 
 
-def live(db, now) -> tuple[str, str]:
-    """The #live block and a hash of what it shows."""
+def live(db, now, seen=None, just=None) -> tuple[str, str]:
+    """The #live block and a hash of what it shows. For seen and just, see board_view.celebrate."""
     view, look = board_view.board(db, now), theme.body_classes(db, now.date())
+    board_view.celebrate(db, view, seen, just)
     inner = render_template("_live.html", friends=figures.in_scene(view["kids"], look),
                             faces=figures.over_title(view["kids"]), **view)
     version = hashlib.sha256(inner.encode()).hexdigest()[:16]
     leaving = [t["leaves"] for k in view["kids"] for t in k["shown"] if t["leaves"]]
-    return render_template("_live_wrap.html", inner=inner, version=version, look=look, next_leaves=min(leaving, default=None)), version
+    return render_template("_live_wrap.html", inner=inner, version=version, look=look, seen=rules.last_line(db),
+                           next_leaves=min(leaving, default=None)), version
 
 
 def full_page(db, now, sheet=None):
@@ -44,17 +46,18 @@ def full_page(db, now, sheet=None):
                            family_name=board_view.get_setting(db, "family_name", "Our family"))
 
 
-def board_or_home(db, now, anchor="", close_sheet=False):
+def board_or_home(db, now, anchor="", close_sheet=False, just=None):
     if not is_htmx():
         return redirect(f"/{anchor}", 303)
-    block, _ = live(db, now)
+    block, _ = live(db, now, just=just)
     return block + ('<div id="sheet" hx-swap-oob="innerHTML"></div>' if close_sheet else "")
 
 
 def sheet_or_page(db, now, sheet):
     if not is_htmx():
         return full_page(db, now, sheet)
-    return render_template("_sheet.html", sheet=sheet)
+    # A sheet moves when a child opens it, and not when it comes back after a tap inside it.
+    return render_template("_sheet.html", sheet=dict(sheet, opening=request.method == "GET" and "back" not in request.args))
 
 
 @bp.get("/")
@@ -70,7 +73,7 @@ def refresh():
         response = make_response("", 204)
         response.headers["HX-Refresh"] = "true"  # the app was updated or the look changed: load the whole page again
         return response
-    block, version = live(db, now)
+    block, version = live(db, now, request.args.get("seen", type=int))
     return ("", 204) if request.args.get("v") == version else block
 
 
@@ -111,14 +114,14 @@ def close_sheet():
 @bp.post("/tap/task/<int:task_id>")
 def tap_task(task_id):
     db, now = current()
-    option_id = request.form.get("option", type=int)
+    option_id, tapped = request.form.get("option", type=int), None
     try:
-        rules.tap_task(db, task_id, page_date(), now, option_id)
+        tapped = rules.tap_task(db, task_id, page_date(), now, option_id)
     except rules.RuleError:
         pass  # the board that comes back shows how things stand
     if rules.task_extras(db, task_id):
-        return choices_again(db, now, task_id)
-    return board_or_home(db, now, close_sheet=option_id is not None)
+        return choices_again(db, now, task_id, tapped and "job")
+    return board_or_home(db, now, close_sheet=option_id is not None, just=tapped and ("tap", tapped))
 
 
 @bp.post("/tap/extra/<int:task_id>/<int:extra_id>/<any(add, remove):change>")
@@ -128,15 +131,15 @@ def tap_extra(task_id, extra_id, change):
         rules.tap_extra(db, task_id, extra_id, change == "add", page_date(), now)
     except rules.RuleError:
         pass
-    return choices_again(db, now, task_id)
+    return choices_again(db, now, task_id, extra_id if change == "add" else None)
 
 
-def choices_again(db, now, task_id):
+def choices_again(db, now, task_id, just=None):
     """The sheet stays open while there are extras to add."""
     if not is_htmx():
         return redirect(f"/job/{task_id}", 303)
     sheet = choices_sheet(db, now, task_id)
-    response = make_response(render_template("_sheet.html", sheet=sheet) if sheet else "")
+    response = make_response(render_template("_sheet.html", sheet=dict(sheet, just=just)) if sheet else "")
     response.headers["HX-Trigger"] = "board-changed"
     return response
 
@@ -178,14 +181,16 @@ def routine(routine_id, child_id):
 def tap_step(step_id, child_id):
     db, now = current()
     step = db.execute("SELECT routine_id FROM routine_steps WHERE id = ?", (step_id,)).fetchone() or abort(404)
+    just = None
     try:
         rules.tap_step(db, step_id, child_id, page_date(), now)
+        just = step_id
     except rules.RuleError:
         pass
     if not is_htmx():
         return redirect(f"/routine/{step['routine_id']}/{child_id}", 303)
     sheet = routine_sheet(db, now, step["routine_id"], child_id)
-    response = make_response(render_template("_sheet.html", sheet=sheet) if sheet else "")
+    response = make_response(render_template("_sheet.html", sheet=dict(sheet, just=just)) if sheet else "")
     response.headers["HX-Trigger"] = "board-changed"
     return response
 
@@ -237,11 +242,13 @@ def finish_quest(claim_id, choice):
 
 def change_quest(action, *args):
     db, now = current()
+    result = None
     try:
-        action(db, *args, now)
+        result = action(db, *args, now)
     except rules.RuleError:
         pass
-    return board_or_home(db, now, "#quests", close_sheet=True)
+    just = result and ("claim" if action is quests.take else "tap", result)
+    return board_or_home(db, now, "#quests", close_sheet=True, just=just)
 
 
 @bp.post("/tap/<int:completion_id>/back")
@@ -285,13 +292,14 @@ def reward(child_id, reward_id):
 def request_reward(reward_id):
     db, now = current()
     back = "back" in request.form
-    child_id = request.form.get("back" if back else "child_id", type=int)
+    child_id, just = request.form.get("back" if back else "child_id", type=int), None
     try:
         (rules.take_back_request if back else rules.request_reward)(db, reward_id, child_id, now)
+        just = None if back else reward_id
     except rules.RuleError:
         pass
     if not is_htmx():
         return redirect(f"/prizes/{child_id}", 303)
     # Back to the prizes, where this one now waits for a grown-up.
-    sheet = render_template("_sheet.html", sheet=prizes_sheet(db, child_id))
+    sheet = render_template("_sheet.html", sheet=dict(prizes_sheet(db, child_id), just=just))
     return board_or_home(db, now) + f'<div id="sheet" hx-swap-oob="innerHTML">{sheet}</div>'

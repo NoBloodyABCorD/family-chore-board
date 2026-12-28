@@ -270,6 +270,87 @@ a.bank:active,.ware:active,a.goal:active{transform:scale(.98)}
 .tile.quest.open .tic{background:#ece5fd}
 .purple .did{border-color:#bfe5cd; background:#eaf7ee}
 
+/* ---------- moments ----------
+   Small celebrations. The server marks what is new for this screen (board_view.celebrate), so each plays once and
+   nothing starts again when the board refreshes. Only transform and opacity move, which an older tablet can do
+   smoothly. Whoever asked their device for less motion sees none of it. */
+.burst,.confetti,.gain{display:none}
+.new-level{position:absolute; top:20px; left:104px; padding:5px 16px 3px 22px; border-radius:0 99px 99px 0; background:#ffc933; font:800 24px/1.15 'Baloo 2','Andika',sans-serif; color:#5a3d00}
+.hero-level{z-index:1}
+@media (prefers-reduced-motion:no-preference){
+  .burst{position:absolute; top:50%; left:50%; z-index:3; display:block; width:0; height:0; font-size:26px; color:#ffb81f; pointer-events:none}
+  .burst .i{position:absolute; top:-13px; left:-13px; opacity:0; animation:burst .8s cubic-bezier(.1,.7,.4,1) both}
+  .burst .i:nth-child(2){--a:45deg} .burst .i:nth-child(3){--a:90deg} .burst .i:nth-child(4){--a:135deg} .burst .i:nth-child(5){--a:180deg}
+  .burst .i:nth-child(6){--a:225deg} .burst .i:nth-child(7){--a:270deg} .burst .i:nth-child(8){--a:315deg}
+  .burst .i:nth-child(even){color:#fff3c0; animation-delay:.07s}
+  .confetti{position:fixed; top:0; right:0; bottom:0; left:0; z-index:20; display:block; overflow:hidden; pointer-events:none}
+  .confetti i{position:absolute; top:-24px; left:calc(var(--x)*1%); width:12px; height:18px; border-radius:3px; background:#ffc933; animation:confetti 2.2s linear var(--wait) both}
+  .confetti i:nth-child(4n+1){background:#e2574c} .confetti i:nth-child(4n+2){background:#2f7fd8} .confetti i:nth-child(4n+3){background:#3d9b52}
+  .confetti i:nth-child(3n){width:14px; height:14px; border-radius:50%}
+
+  /* A tap on a job. The child's figure hops too, in the landscape and behind the title. */
+  .tile[class*="move-"],.step.just{position:relative}
+  .move-tap{animation:squash .45s ease-out}
+  .move-claim{animation:pop .45s ease-out}
+  .move-tap .tic,.just .tic{animation:wobble .6s ease-in-out}
+  .scheck{position:relative}
+  .just .scheck{animation:pop .45s ease-out}
+  .peek .up img{animation:peep .9s ease-in-out}
+  .wrap .friends img.hops{transform-origin:50% 88%; animation:jump .7s ease-in-out .1s}
+
+  /* A grown-up said yes: the stars fly to the child's count. */
+  .khead{position:relative}
+  .move-paid{animation:joy .7s ease-in-out}
+  .paid .bank{animation:bump .5s ease-out .65s}
+  .gain{position:absolute; top:4px; right:14px; z-index:4; display:block; font-size:28px; color:#ffb81f; pointer-events:none}
+  .gain > .i{position:absolute; top:4px; right:16px; animation:fly .75s cubic-bezier(.5,0,.8,.6) both}
+  .gain > .i:nth-child(2){--fx:-210px; --fy:70px; animation-delay:.1s} .gain > .i:nth-child(3){--fx:-90px; --fy:150px; animation-delay:.2s}
+  .gain > .i:nth-child(4){--fx:-260px; --fy:130px; animation-delay:.3s} .gain > .i:nth-child(5){--fx:-30px; --fy:110px; animation-delay:.4s}
+  .gain b{position:absolute; top:16px; right:106px; padding:5px 13px 2px; border-radius:99px; background:#ffc933; font:800 26px/1.1 'Baloo 2','Andika',sans-serif; color:#5a3d00; white-space:nowrap;
+    animation:gain 2.2s ease-out .8s both}
+  .wrap .friends img.cheers{transform-origin:50% 88%; animation:jump .6s ease-in-out .5s 3}
+
+  /* The goal: its bar grows from where it was. */
+  .grew .goal-bar i{animation:grow 1.2s ease-in-out .9s both}
+  .grew .goal-ic{animation:wobble .7s ease-in-out 1.6s}
+  .won .tier.got{animation:pop .5s ease-out 2s}
+  .won .goal-ic{animation:joy .8s ease-in-out 1.8s 2}
+
+  /* Opening a sheet. */
+  .opening .sheet{animation:open .28s cubic-bezier(.2,.9,.3,1.2)}
+  .opening .flags svg{transform-origin:50% 0; animation:flags .9s ease-out}
+  .opening .ware-ic > span{display:inline-block; transform-origin:50% 100%; animation:land .5s ease-out calc(var(--n)*.08s + .15s) both}
+  .opening .can .ware-tag{animation:bump .5s ease-out calc(var(--n)*.08s + .7s)}
+  .ware.just .ware-ic > span{display:inline-block; transform-origin:50% 100%; animation:joy .7s ease-in-out}
+  .opening .hero-pic{overflow:hidden}
+  .opening .hero-pic img{transform-origin:50% 100%; animation:arrive .6s ease-out}
+  .opening .hero-level .level{animation:pop .5s ease-out .4s both}
+  .opening .hero-xp .bar i{animation:fill .9s ease-out .3s both}
+  .opening .hs .on{animation:pop .35s ease-out calc(var(--n)*.07s + .5s) both}
+  .opening .gear .got{animation:pop .4s ease-out calc(var(--n)*.08s + .7s) both}
+  .opening .new-level{transform-origin:0 50%; animation:unroll .4s ease-out .7s both}
+  .hero-level .burst{font-size:34px}
+  .hero-level .burst .i{animation-delay:.6s}
+}
+@keyframes burst{0%{opacity:0; transform:rotate(var(--a,0deg)) translateY(-8px) scale(.3)} 15%{opacity:1} 60%{opacity:1} 100%{opacity:0; transform:rotate(var(--a,0deg)) translateY(-78px) scale(1.1)}}
+@keyframes confetti{0%{opacity:1; transform:none} 85%{opacity:1} 100%{opacity:0; transform:translate(var(--drift),105vh) rotate(700deg)}}
+@keyframes squash{25%{transform:scale(1.03,.88)} 60%{transform:scale(.98,1.05)}}
+@keyframes pop{0%{opacity:0; transform:scale(.3)} 65%{transform:scale(1.15)}}
+@keyframes bump{40%{transform:scale(1.14)} 70%{transform:scale(.97)}}
+@keyframes wobble{20%{transform:rotate(-16deg) scale(1.15)} 45%{transform:rotate(13deg) scale(1.15)} 70%{transform:rotate(-7deg)}}
+@keyframes joy{20%{transform:translateY(-10px) rotate(-1.5deg)} 45%{transform:none} 65%{transform:translateY(-6px) rotate(1.5deg)}}
+@keyframes jump{15%{transform:scale(1.08,.9)} 50%{transform:translateY(-34%) scale(.96,1.05)} 85%{transform:scale(1.06,.93)}}
+@keyframes peep{25%,35%{transform:translateY(26px)} 65%{transform:translateY(-9px)} 82%{transform:translateY(2px)}}
+@keyframes fly{0%{opacity:0; transform:translate(var(--fx,-150px),var(--fy,110px)) rotate(-200deg) scale(1.3)} 20%{opacity:1} 90%{opacity:1} 100%{opacity:0; transform:scale(.6)}}
+@keyframes gain{0%{opacity:0; transform:translateY(8px) scale(.4)} 15%{opacity:1; transform:translateY(-14px) scale(1.15)} 25%,75%{opacity:1; transform:translateY(-14px)} 100%{opacity:0; transform:translateY(-34px)}}
+@keyframes grow{0%{transform:translateX(var(--from))}}
+@keyframes fill{0%{transform:translateX(-100%)}}
+@keyframes open{0%{opacity:0; transform:translateY(24px) scale(.94)}}
+@keyframes flags{0%{transform:translateY(-100%)} 55%{transform:scaleY(1.12)} 80%{transform:scaleY(.96)}}
+@keyframes land{0%{opacity:0; transform:translateY(-46px)} 60%{opacity:1; transform:scale(1.12,.86)} 80%{transform:scale(.96,1.06)}}
+@keyframes arrive{0%{transform:scale(1.12)}}
+@keyframes unroll{0%{opacity:0; transform:scaleX(.1)}}
+
 /* ---------- the children in the landscape ----------
    The picture behind them is as wide as the page, and 800px wide on a phone: --u is one of its 800 pixels.
    --x counts from its middle, and --y from its bottom to the feet. In an avatar.svg 12% of the height is below the feet.

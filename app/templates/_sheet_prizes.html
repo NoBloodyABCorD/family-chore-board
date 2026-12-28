@@ -16,8 +16,8 @@
     <div class="shelves">
       {% for r in sheet.rewards %}
       {% set asked = kid.id in r.asked_by %}
-      <a class="ware{% if asked %} asked{% elif sheet.has >= r.cost %} can{% endif %}" href="/prizes/{{ kid.id }}/{{ r.id }}" hx-get="/prizes/{{ kid.id }}/{{ r.id }}" hx-target="#sheet">
-        <span class="ware-ic">{{ icon(r.icon) }}</span>
+      <a style="--n:{{ [loop.index0, 11]|min }}" class="ware{% if asked %} asked{% elif sheet.has >= r.cost %} can{% endif %}{% if r.id == sheet.just %} just{% endif %}" href="/prizes/{{ kid.id }}/{{ r.id }}" hx-get="/prizes/{{ kid.id }}/{{ r.id }}" hx-target="#sheet">
+        <span class="ware-ic"><span>{{ icon(r.icon) }}</span>{% if r.id == sheet.just %}{{ burst() }}{% endif %}</span>
         <span class="ware-tag">
           <span class="tv">{{ stars(r.cost) }}</span>
           <span class="tn">{{ r.title }}</span>

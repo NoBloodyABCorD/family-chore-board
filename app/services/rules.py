@@ -718,20 +718,32 @@ def goal_tiers(goal) -> list[dict]:
     return [{"title": goal["title"], "icon": goal["icon"], "target": goal["target"]}, *json.loads(goal["tiers"])]
 
 
-def goal_shares(db, goal) -> dict[int, int]:
+def goal_shares(db, goal, up_to: int | None = None) -> dict[int, int]:
     """What each child brought, by id: jobs and manual awards less missed jobs. Spending and manual
-    deductions are not counted, and whatever was undone does not count at all."""
+    deductions are not counted, and whatever was undone does not count at all. up_to: only as far as that ledger line."""
     return dict(tuple(row) for row in db.execute(
         f"""SELECT l.child_id, SUM(l.delta) FROM ledger l
            WHERE l.on_date BETWEEN ? AND ? AND {NOT_UNDONE}
              AND (l.kind IN ('earn','bonus','quest','penalty')
                   OR (l.kind = 'adjustment' AND l.delta > 0 AND l.ref_type IS NULL))
-           GROUP BY l.child_id""", (goal["starts_on"], goal["ends_on"])))
+             AND (? IS NULL OR l.id <= ?)
+           GROUP BY l.child_id""", (goal["starts_on"], goal["ends_on"], up_to, up_to)))
 
 
-def goal_progress(db, goal) -> int:
+def goal_progress(db, goal, up_to: int | None = None) -> int:
     """All children together."""
-    return max(0, sum(goal_shares(db, goal).values()))
+    return max(0, sum(goal_shares(db, goal, up_to).values()))
+
+
+def last_line(db) -> int:
+    """The newest line of the ledger."""
+    return db.execute("SELECT COALESCE(MAX(id), 0) FROM ledger").fetchone()[0]
+
+
+def stars_since(db, line: int) -> list[sqlite3.Row]:
+    """The stars that came in after a line of the ledger. What was undone since is left out."""
+    return db.execute(f"SELECT l.* FROM ledger l WHERE l.id > ? AND l.delta > 0 AND l.kind <> 'reward' "
+                      f"AND l.ref_type IS NOT 'ledger' AND {NOT_UNDONE}", (line,)).fetchall()
 
 
 def _goals_to_repeat(db, now) -> list[sqlite3.Row]:

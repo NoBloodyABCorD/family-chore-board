@@ -98,7 +98,7 @@ def test_a_childs_stars_open_the_prizes(house, client):
     assert "<html" in text(client.get("/prizes/1"))
     assert client.get("/prizes/99").status_code == client.get("/prizes/1/99").status_code == 404
     asked = text(client.post("/reward/1/request", data={"child_id": 1}, headers=HTMX))
-    assert "<span>asked</span>" in asked and 'class="ware asked"' in asked  # the board, and the prizes again
+    assert "<span>asked</span>" in asked and 'class="ware asked just"' in asked  # the board, and the prizes again
     assert client.post("/reward/1/request", data={"back": 1}).headers["Location"] == "/prizes/1"
     house.db.execute("UPDATE rewards SET active = 0")
     house.db.commit()

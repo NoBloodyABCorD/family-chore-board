@@ -22,7 +22,7 @@
         <span class="tm">{% if asked %}{{ icon('back') }} Tap to take it back{% elif sheet.has < r.cost %}{{ stars(r.cost - sheet.has) }} to go{% else %}Tap to ask{% endif %}</span>
       </button>
     </form>
-    <a class="to-prizes" href="/prizes/{{ kid.id }}" hx-get="/prizes/{{ kid.id }}" hx-target="#sheet">{{ icon('back') }} Back to the prizes</a>
+    <a class="to-prizes" href="/prizes/{{ kid.id }}" hx-get="/prizes/{{ kid.id }}?back" hx-target="#sheet">{{ icon('back') }} Back to the prizes</a>
     <div class="sheet-foot">A grown-up says yes before any stars are spent.</div>
   </section>
 </div>

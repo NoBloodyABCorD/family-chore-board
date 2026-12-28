@@ -21,8 +21,9 @@
   </span>
   {% if tile.value is not none %}<span class="tv">{{ stars(tile.value) }}</span>{% endif %}
 </span>
+{%- if tile.move == 'tap' %}{{ burst() }}{% endif %}
 {% endmacro %}
-{% set classes = 'tile ' ~ tile.state ~ (' quick' if tile.quick and not tile.routine) ~ (' quest' if tile.quest) %}
+{% set classes = 'tile ' ~ tile.state ~ (' quick' if tile.quick and not tile.routine) ~ (' quest' if tile.quest) ~ (' move-' ~ tile.move if tile.move) %}
 {% if tile.routine %}
 <a class="{{ classes }}" href="/routine/{{ tile.id }}/{{ kid.id }}" hx-get="/routine/{{ tile.id }}/{{ kid.id }}" hx-target="#sheet">{{ inside() }}</a>
 {% elif tile.pick %}

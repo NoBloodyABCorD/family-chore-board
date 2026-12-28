@@ -3,12 +3,12 @@
 {% from "_face.html" import face %}
 {% set j = sheet.job %}
 {% set waiting = j.state == 'pending' %}
-{% macro row(title, pic, points, done) %}
+{% macro row(title, pic, points, done, just) %}
       <span class="step-in">
         <span class="tic">{{ icon(pic) }}</span>
         <span class="words tn">{{ title }}</span>
         <span class="sp">{{ points }}</span>
-        <span class="scheck">{% if done %}{{ icon('tick') }}<span class="sr">picked</span>{% endif %}</span>
+        <span class="scheck">{% if done %}{{ icon('tick') }}<span class="sr">picked</span>{% endif %}{% if just %}{{ burst() }}{% endif %}</span>
       </span>
 {% endmacro %}
 <div class="sheet-layer {{ sheet.kid.color }}">
@@ -26,12 +26,14 @@
     <form method="post" action="/tap/task/{{ j.id }}" hx-post="/tap/task/{{ j.id }}" {% if j.extras %}hx-target="#sheet" hx-sync="#sheet:replace"{% else %}hx-target="#live" hx-swap="outerHTML" hx-sync="#live:replace"{% endif %}>
     <input type="hidden" name="on" value="{{ sheet.on }}">
     {% for c in j.choices %}
-    {% if c.chosen %}<div class="step done">{% elif waiting and not j.back %}<div class="step closed">{% else %}<button class="step" name="option" value="{{ c.id }}">{% endif %}
-      {{ row(c.title, c.icon, stars(j.base if c.chosen else c.value), c.chosen) }}
+    {% set just = c.chosen and sheet.just == 'job' %}
+    {% if c.chosen %}<div class="step done{{ ' just' if just }}">{% elif waiting and not j.back %}<div class="step closed">{% else %}<button class="step" name="option" value="{{ c.id }}">{% endif %}
+      {{ row(c.title, c.icon, stars(j.base if c.chosen else c.value), c.chosen, just) }}
     {% if c.chosen or waiting and not j.back %}</div>{% else %}</button>{% endif %}
     {% else %}
-    {% if waiting %}<div class="step done">{% else %}<button class="step">{% endif %}
-      {{ row(j.title, j.icon, stars(j.base if waiting else j.value), waiting) }}
+    {% set just = waiting and sheet.just == 'job' %}
+    {% if waiting %}<div class="step done{{ ' just' if just }}">{% else %}<button class="step">{% endif %}
+      {{ row(j.title, j.icon, stars(j.base if waiting else j.value), waiting, just) }}
     {% if waiting %}</div>{% else %}</button>{% endif %}
     {% endfor %}
     </form>
@@ -41,9 +43,9 @@
     {% if waiting %}
     {% set url = "/tap/extra/%d/%d/%s" % (j.id, e.id, "remove" if e.chosen else "add") %}
     <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#sheet" hx-sync="#sheet:replace">
-    <input type="hidden" name="on" value="{{ sheet.on }}"><button class="step{% if e.chosen %} done{% endif %}">
+    <input type="hidden" name="on" value="{{ sheet.on }}"><button class="step{% if e.chosen %} done{% endif %}{% if e.id == sheet.just %} just{% endif %}">
     {% else %}<div class="step later">{% endif %}
-      {% set points %}+{{ stars(e.points) }}{% endset %}{{ row(e.title, e.icon, points, e.chosen) }}
+      {% set points %}+{{ stars(e.points) }}{% endset %}{{ row(e.title, e.icon, points, e.chosen, e.id == sheet.just) }}
     {% if waiting %}</button></form>{% else %}</div>{% endif %}
     {% endfor %}
     {% endif %}

@@ -92,10 +92,10 @@ def level_at(earned: int) -> int:
     return level
 
 
-def stars_earned(db, child_id: int) -> int:
-    """Jobs, routines, quests and manual awards, ever."""
-    return db.execute(f"SELECT COALESCE(SUM(l.delta), 0) FROM ledger l WHERE l.child_id = ? AND ({EARNED} OR {AWARDED})",
-                      (child_id,)).fetchone()[0]
+def stars_earned(db, child_id: int, before: str = "9999") -> int:
+    """Jobs, routines, quests and manual awards, ever, or those that came in before a time."""
+    return db.execute(f"SELECT COALESCE(SUM(l.delta), 0) FROM ledger l WHERE l.child_id = ? AND ({EARNED} OR {AWARDED}) "
+                      "AND l.created_at < ?", (child_id, before)).fetchone()[0]
 
 
 def start(db, today: date) -> None:
@@ -330,8 +330,9 @@ def page(db, child, now) -> dict:
             coming["state"] = "next"
     coming = min((p for p in gear + world if p["level"] > level), key=lambda p: p["level"], default=None)
     parts = avatar.of(child) or avatar.clean({})
+    midnight = rules.to_utc(now.replace(hour=0, minute=0, second=0, microsecond=0))
     return {
-        "level": level, "rank": RANKS[theme][sum(level >= at for at in RANK_LEVELS) - 1], "earned": earned,
+        "level": level, "new_level": level > level_at(stars_earned(db, child["id"], midnight)), "rank": RANKS[theme][sum(level >= at for at in RANK_LEVELS) - 1], "earned": earned,
         "to_go": end - earned, "percent": (earned - start) * 100 // (end - start),
         "gear": gear, "world": world, "next": coming, "theme": theme, "hearts": energy, "all_hearts": HEARTS,
         "themes": [dict(t, key=key, open=level >= t["level"]) for key, t in THEMES.items()],

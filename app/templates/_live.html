@@ -1,11 +1,13 @@
 {# The part of the board that refreshes. Everything it shows is hashed, so an unchanged board is not sent again. #}
-{% from "_icons.html" import icon, stars %}
+{% from "_icons.html" import burst, confetti, icon, stars %}
 {% from "_face.html" import face %}
+{% set hopping = kids|selectattr("hops", "defined")|map(attribute="id")|list %}
+{% set cheering = kids|selectattr("got")|map(attribute="id")|list %}
 <div class="head{% if goals|length > 1 %} many{% endif %}">
 <header class="top">
   <div class="grow">
     <div class="title">
-      {% if faces %}<div class="peek" aria-hidden="true">{% for f in faces %}<span style="--skin:{{ f.skin }}"><img src="{{ f.url }}" alt=""></span>{% endfor %}</div>{% endif %}
+      {% if faces %}<div class="peek" aria-hidden="true">{% for f in faces %}<span{% if f.id in hopping or f.id in cheering %} class="up"{% endif %} style="--skin:{{ f.skin }}"><img src="{{ f.url }}" alt=""></span>{% endfor %}</div>{% endif %}
       <h1{% if family_name|length > 20 %} class="long"{% endif %}>{{ family_name }}</h1>
     </div>
   </div>
@@ -18,14 +20,14 @@
 {% if goals %}
 <div class="goals">
   {% for goal in goals %}
-  <a class="goal{% if not goal.next %} reached{% endif %}" href="/goal/{{ goal.id }}" hx-get="/goal/{{ goal.id }}" hx-target="#sheet">
+  <a class="goal{% if not goal.next %} reached{% endif %}{% if goal.from is defined %} grew{% endif %}{% if goal.won %} won{% endif %}" href="/goal/{{ goal.id }}" hx-get="/goal/{{ goal.id }}" hx-target="#sheet">
     <div class="goal-ic">{{ icon(goal.icon if goal.next else '🎉') }}</div>
     <div class="grow">
       <div class="goal-top">
         <div class="grow"><span class="goal-title">{{ goal.title }}</span> <span class="goal-tag">{{ goal.period }}</span></div>
         <div class="goal-num">{{ goal.earned }}<small> / {{ stars(goal.target) }}</small></div>
       </div>
-      <div class="bar goal-bar"><i style="width:{{ goal.percent }}%"></i>{% for t in goal.tiers[:-1] %}<b style="left:{{ t.mark }}%"></b>{% endfor %}</div>
+      <div class="bar goal-bar"><i style="width:{{ goal.percent }}%{% if goal.from is defined %}; --from:-{{ goal.from }}%{% endif %}"></i>{% for t in goal.tiers[:-1] %}<b style="left:{{ t.mark }}%"></b>{% endfor %}</div>
       {% if goal.tiers|length > 1 %}
       <div class="goal-tiers">
         {% for t in goal.tiers %}<span class="tier{% if t.reached %} got{% endif %}">{{ icon('tick') if t.reached }} {{ icon(t.icon) }} <span class="tier-name">{{ t.title }}</span> {{ stars(t.target) }}{% if t.reached %}<span class="sr">, reached</span>{% endif %}</span>{% endfor %}
@@ -82,7 +84,8 @@
    behind the flowers and other things at the front of the picture. #}
 {% if friends %}
 <div class="friends" aria-hidden="true">
-  {% for f in friends %}<img class="{{ f.size }}" src="{{ f.url }}" alt="" style="--x:{{ f.x }};--y:{{ f.y }}">{% endfor %}
+  {% for f in friends %}<img class="{{ f.size }}{% if f.id in cheering %} cheers{% elif f.id in hopping %} hops{% endif %}" src="{{ f.url }}" alt="" style="--x:{{ f.x }};--y:{{ f.y }}">{% endfor %}
   <i class="front"></i>
 </div>
 {% endif %}
+{% if goals|selectattr('won', 'defined')|selectattr('won')|list %}{{ confetti() }}{% endif %}

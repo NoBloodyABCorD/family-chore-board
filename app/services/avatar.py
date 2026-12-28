@@ -63,7 +63,7 @@ def child_address(child, view="face") -> str | None:
 
 def over_title(kids) -> list[dict]:
     """The faces that look over the title, with the colour of their hands."""
-    return [{"url": child_address(kid), "skin": SKINS[of(kid)["skin"]][0]} for kid in kids if kid["avatar"]]
+    return [{"id": kid["id"], "url": child_address(kid), "skin": SKINS[of(kid)["skin"]][0]} for kid in kids if kid["avatar"]]
 
 
 def read_spec(spec: str) -> dict | None:
@@ -89,6 +89,6 @@ def in_scene(kids, look: str) -> list[dict]:
     if len(made) > len(places):
         places = [(round(800 * (i + .5) / len(made)), 20) for i in range(len(made))]
     # x is counted from the middle, because the landscape is centred.
-    figures = [{"url": child_address(kid, gear_for(look)), "size": of(kid)["size"], "x": x - 400, "y": y}
+    figures = [{"id": kid.get("id"), "url": child_address(kid, gear_for(look)), "size": of(kid)["size"], "x": x - 400, "y": y}
                for kid, (x, y) in zip(made, places)]
     return sorted(figures, key=lambda f: -f["y"])

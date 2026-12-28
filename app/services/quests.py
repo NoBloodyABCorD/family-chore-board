@@ -81,16 +81,16 @@ def claims(db, child_id: int, now: datetime) -> list[sqlite3.Row]:
     return [r for r in rows if r["status"] != "approved" or from_utc(r["decided_at"], now).date() == today]
 
 
-def take(db, quest_id: int, child_id: int, now: datetime) -> None:
-    """The first tap wins."""
+def take(db, quest_id: int, child_id: int, now: datetime) -> int:
+    """The first tap wins. Returns the claim id."""
     with write(db):
         quest = open_quest(db, quest_id, now)
         if quest is None:
             raise RuleError("Somebody else has that quest.")
         if child_id not in [k["id"] for k in quest["free"]]:
             raise RuleError("That child cannot take this quest.")
-        db.execute("INSERT INTO quest_claims (quest_id, child_id, claimed_at, on_date) VALUES (?, ?, ?, ?)",
-                   (quest_id, child_id, to_utc(now), quest["day"]))
+        return db.execute("INSERT INTO quest_claims (quest_id, child_id, claimed_at, on_date) VALUES (?, ?, ?, ?)",
+                          (quest_id, child_id, to_utc(now), quest["day"])).lastrowid
 
 
 def _unfinished(db, claim_id: int, now) -> sqlite3.Row:
