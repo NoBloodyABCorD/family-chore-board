@@ -7,7 +7,7 @@
 Use it on any phone, tablet or computer. Hang one on the wall if you like, but you do not have to.<br>
 Stars add up to rewards and to goals the whole family shares.
 
-[Start](#start) · [What it does](#what-it-does) · [How stars work](#how-stars-work) · [Settings](#where-things-are-set) · [Develop](#develop)
+[Heroes](#every-child-is-a-hero) · [Jobs](#jobs-that-fit-real-days) · [Treats](#treats-that-come-back) · [Parents](#one-place-for-parents) · [Start](#start) · [How stars work](#how-stars-work)
 
 <img src="docs/board.webp" width="900" alt="The board: three children side by side with their jobs and stars, two family goals, the shop, and a paper summer landscape">
 
@@ -22,47 +22,86 @@ Stars add up to rewards and to goals the whole family shares.
 > [!NOTE]
 > This is an early version. It works, but expect changes.
 
-## What it does
+## Every child is a hero
 
-### For the children
+Finished jobs earn stars, and stars make a hero grow. A tap on a child's face opens their own page, with their level,
+their week, their badges and a paper figure that looks like them. Each child picks one of nine themes, with its own gear,
+pets, places and ranks.
+
+<img src="docs/themes.webp" width="100%" alt="The nine hero themes with all their gear and pets: knights, pirates, magic forest, foxes, neon city, dinosaurs, robots, space and superheroes">
 
 <table>
 <tr>
-<td width="62%"><img src="docs/routine.webp" alt="A bedtime routine opened into four steps, each worth one star"></td>
+<td width="46%"><img src="docs/hero-neon.webp" alt="Theo's hero page at level 6 in the neon city, with seven hearts, the stars of the week and three pieces of gear"></td>
 <td>
 
-**Big pictures, few words.** Clear enough for children who are still learning to read. Each job is a tile with an icon and its stars.
+**Levels only go up.** Every star ever earned counts. Spending stars or missing a job never lowers a level.
 
-**Quick bonus.** A job can be worth more before a set time.
+**Good days keep the gear awake.** They fill the hearts. After too many slow days the newest piece falls asleep, until the
+next good days wake it.
 
-**Routines.** Morning and bedtime open into steps to tick off, with a bonus for finishing in time.
+**Pets and places stay.** They come with higher levels and are there for good.
 
-**Choices and extras.** Dinner can be worth more for eating it all, and a little more for putting the dishes away.
+**Badges for what they do.** Reading, helping, caring for animals: each badge grows from bronze to silver, gold and rainbow.
 
-**A shop.** Stars buy the rewards you choose, once a parent says yes.
+**No comparing.** Levels show on the child's own page only.
 
 </td>
 </tr>
 </table>
 
-### Every child is a hero
+## Jobs that fit real days
 
-A tap on a child's face opens their own page. Every star ever earned counts toward the next level, and spending stars
-never lowers it. Levels bring gear, pets, places and real treats that you choose, such as picking dinner. Treats come
-back after enough good days.
+Big pictures and few words, for children who are still learning to read. A job can be worth more before a set time.
 
 <table>
 <tr>
-<td width="33%"><img src="docs/hero-neon.webp" alt="A child as a neon city hero at level 6, with hearts, the stars of the week and three pieces of gear"></td>
-<td width="33%"><img src="docs/hero-forest.webp" alt="A child as a magic forest hero with a leaf cape and a firefly lantern"></td>
-<td width="33%"><img src="docs/hero-knight.webp" alt="A child as a knight with a cape and a shield"></td>
+<td width="50%" valign="top">
+
+**Dinner, with extras.** Eating it all can be worth more than eating some, with a little on top for putting the dishes away.
+
+<img src="docs/dinner.webp" alt="Dinner: Ate all for 5 stars or Ate some for 2, and extra stars for putting the dishes away and not complaining">
+
+</td>
+<td width="50%" valign="top">
+
+**Quests for whoever wants them.** Extra jobs any child can take, once or on the days you choose. They never cost stars.
+
+<img src="docs/quest.webp" alt="The quest The dogs' dinner for 4 stars, asking which of the three children takes it">
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Routines, step by step.** Morning and bedtime open into steps to tick off, with a bonus for finishing in time.
+
+<img src="docs/routine.webp" alt="A bedtime routine with four steps, each worth one star">
+
+</td>
+<td valign="top">
+
+**Jobs only when needed.** Save the table or the toys once. When it is time, a parent puts the job on the board with one tap.
+
+<img src="docs/needed.webp" alt="A parent choosing who gets one of three saved jobs: clear the table, clean up the toys or tidy your room">
+
+</td>
 </tr>
 </table>
 
-There are nine themes to pick from, each with its own gear and ranks. **Quests** are extra jobs that any child can take
-from the board, once or again on the days you choose. They earn badges and never cost stars.
+## Treats that come back
 
-### For the parents
+Levels also open real treats that you choose, such as picking dinner or staying up a little later. Treats are perks that
+refill: after one is used, good days bring it back. A slower day only pauses the count.
+
+<img src="docs/treats.webp" width="100%" alt="My treats: 3 of 7 good days, staying up 15 minutes later is picked, and bigger treats open at levels 10, 15 and 20">
+
+The refilling perks take ideas from the CDC's [tips on using rewards](https://www.cdc.gov/parenting-toddlers/responding-to-behavior/using-rewards.html) with young children. This project isn't affiliated with or endorsed by the CDC.
+
+Stars can also be spent in a **shop** with the rewards and prices you set, and they fill **goals the whole family shares**,
+such as a movie trip.
+
+## One place for parents
 
 One PIN opens the parent pages on any phone or computer. Everything is set there: children, jobs, rewards, goals and
 backups. A wrong tap or approval can be undone.
@@ -82,7 +121,7 @@ backups. A wrong tap or approval can be undone.
 </tr>
 </table>
 
-### All year round
+## All year round
 
 The landscape follows the date, and the children's paper figures live in it. Parents can add sun, clouds, rain, storm,
 snow or wind.
@@ -172,25 +211,30 @@ Your family's details stay in the `data` folder, which git ignores.
 ## How stars work
 
 - **The value locks at the tap**, not when a parent approves.
-- **A job can have choices** with their own stars, such as "Ate some" for 2 and "Ate all" for 5. The child
-  picks one, and can pick another until a parent decides.
-- **A job can have extras** on top, such as "Put my dishes away" for 2 more. The child ticks them after the job, until a
-  parent approves it. The parent can untick an extra and still approve the rest, or tick one the child forgot.
 - **A tap waits for a parent.** If the parent says no before the due time, the job opens again. After it, the job
   counts as missed.
-- **A second tap takes a waiting job or quest back**, in case it was the wrong one. After the due time only a parent can decide.
-- **An approval can be undone**, right after it or later under History. The job or reward waits for a parent again. Stars
-  that are already spent are not taken back, but the family goal loses all of them.
 - **A job expires at its due time**, or at the end of the day without one.
-- **Finished and expired jobs fade from the board** after a minute. What is still to do or waiting for a parent stays.
-  The line below each child's jobs counts the others, and a tap on it shows them.
 - **A missed job costs nothing** unless you set a number on that job. A parent can forgive a miss.
 - **Balances never go below zero.** If a child has 1 star and loses 3, they have 0 and owe nothing.
 - **Routine steps pay at the tap.** Finishing every step in time adds the bonus.
+
+<details>
+<summary><b>Extras, undo and jobs when needed</b></summary>
+
+- **A job with choices**, such as dinner, lets the child pick one, and pick another until a parent decides.
+- **A job can have extras** on top, such as "Put my dishes away" for 2 more. The child ticks them after the job, until a
+  parent approves it. The parent can untick an extra and still approve the rest, or tick one the child forgot.
+- **A second tap takes a waiting job or quest back**, in case it was the wrong one. After the due time only a parent can decide.
+- **An approval can be undone**, right after it or later under History. The job or reward waits for a parent again. Stars
+  that are already spent are not taken back, but the family goal loses all of them.
+- **Finished and expired jobs fade from the board** after a minute. What is still to do or waiting for a parent stays.
+  The line below each child's jobs counts the others, and a tap on it shows them.
 - **Some jobs only come up now and then**, such as clearing the table or tidying up. Save them once, and put one on the
   board from the first parent page with one tap: for the children you choose, or as a quest for whoever takes it first. If
   nobody does it, it goes away and costs nothing.
 - **Every change is a line in a ledger** that is only ever added to. Balances are its sum.
+
+</details>
 
 <details>
 <summary><b>Family goals</b></summary>
@@ -260,28 +304,17 @@ clothes. Until a figure is made, the board shows the first letter of the name in
 </details>
 
 <details>
-<summary><b>Hero pages, quests and badges</b></summary>
+<summary><b>Hero pages, treats and quests in detail</b></summary>
 
-A tap on a child's face or name opens their hero page. Every star ever earned counts toward a level, and spending stars,
-missing a job or losing stars never lowers one. The page also shows the child's week and their badges, which go from bronze
-to silver, gold and rainbow. Levels are shown on this page only, so the board does not compare children.
+- **Hearts**: a day with 10 stars gives two hearts, any other day takes one. Below three of seven hearts the newest gear
+  falls asleep. Days off, sick days and days without jobs take nothing.
+- **Treats** wait on the first parent page until they are marked as given. After that the small ones share one pick after
+  7 good days, and a big one such as an outing has its own number.
+- **Quests** count for a badge you choose. One can come back on chosen days, for example "The dogs' dinner", every day
+  from 4 pm until 7:30 pm, for whoever takes it first. If nobody does it, it goes away until the next day.
 
-- **Gear** such as a cape or a shield comes with levels and wears out. A day with 10 stars gives two hearts, any other day
-  takes one, and below three of seven hearts the newest gear falls asleep until the next good days. Days off, sick days and
-  days without jobs take nothing.
-- **Pets and places** come with higher levels and stay.
-- **Themes**: each child picks one, and the gear and the rank under the name match it. Knights, pirates, a magic forest,
-  foxes and a neon city are open from the start, dinosaurs open at level 4, robots at 6, space at 9 and superheroes at 12.
-- **Treats** are real privileges for reaching a level, such as picking dinner. They wait on the first parent page until they
-  are marked as given. After that they come back with good days: the small ones share one pick after 7 good days, and a big one
-  such as an outing has its own number. A day that is not good only pauses this.
-
-Parents set the treats, the stars for a good day and sick days under **Jobs**, **Heroes**.
-
-Quests are extra jobs that any child can take from the board, and that never cost stars. Parents add them under
-**Jobs**, **Quests**, and choose which badge each one counts for. A quest can be offered once, or again on chosen days: for
-example "The dogs' dinner", every day from 4 pm until 7:30 pm, for whoever takes it first. If nobody does it, it goes away
-until the next day.
+Parents set the treats, the stars for a good day and sick days under **Jobs**, **Heroes**, and add quests under **Jobs**,
+**Quests**.
 
 </details>
 
