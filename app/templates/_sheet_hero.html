@@ -58,10 +58,21 @@
       <ul class="gear world">{{ pieces(hero.world) }}</ul>
       {% if hero.perks %}
       <h3>My treats</h3>
+      {% if hero.pick %}
+      <div class="pick{% if hero.pick.full %} full{% endif %}">
+        {% if hero.pick.need <= 10 %}<span class="dots" aria-hidden="true">{% for n in range(hero.pick.need) %}<i{% if n < hero.pick.have %} class="on"{% endif %}></i>{% endfor %}</span>
+        {% else %}<span class="bar"><i style="width:{{ hero.pick.have * 100 // hero.pick.need }}%"></i></span>{% endif %}
+        <span>{% if hero.perks|selectattr('small')|selectattr('state', 'equalto', 'picked')|list %}A grown-up knows!{% elif hero.pick.full %}Pick one!{% else %}{{ hero.pick.have }} / {{ hero.pick.need }} good days{% endif %}</span>
+      </div>
+      {% endif %}
       <ul class="perks">
         {% for p in hero.perks %}
-        <li class="{{ p.state }}"><span class="tic">{{ icon(p.icon) }}</span><span class="words"><span class="tn">{{ p.title }}</span>
-          <span class="tm">{% if p.state == 'given' %}{{ icon('tick') }} had it{% elif p.state == 'ready' %}ask a grown-up!{% else %}level {{ p.level }}{% endif %}</span></span></li>
+        {% set words %}<span class="tic">{{ icon(p.icon) }}</span><span class="words"><span class="tn">{{ p.title }}</span>
+          <span class="tm">{% if p.state == 'given' %}{{ icon('tick') }} had it{% elif p.state == 'ready' %}ask a grown-up!{% elif p.state == 'open' %}tap to pick{% elif p.state == 'picked' %}{{ icon('tick') }} picked{% elif p.state == 'later' %}level {{ p.level }}{% elif not p.small %}<span class="bar"><i style="width:{{ p.fill.have * 100 // p.fill.need }}%"></i></span>{{ p.fill.have }} / {{ p.fill.need }} good days{% else %}{{ icon('⏳') }}<span class="sr">fills up with good days</span>{% endif %}</span></span>{% endset %}
+        <li class="{{ p.state }}">
+          {%- if p.state in ('open', 'picked') %}{% set to = '/hero/%d/perk/%d/%s'|format(kid.id, p.id, 'pick' if p.state == 'open' else 'back') %}
+          <form method="post" action="{{ to }}" hx-post="{{ to }}" hx-target="#sheet"><button{% if p.state == 'picked' %} aria-pressed="true"{% endif %}>{{ words }}</button></form>
+          {%- else %}{{ words }}{% endif %}</li>
         {% endfor %}
       </ul>
       {% endif %}

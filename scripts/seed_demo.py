@@ -57,8 +57,8 @@ DAILY = [  # offered every day; who took it on the days before, and today if its
     (dict(title="The dogs' breakfast", icon="🐶", points=4, category="animals", from_time="06:00", due_time="10:00"), "07:30", (2, 3, 1, 3, 2, 3, 1)),
     (dict(title="The dogs' dinner", icon="🦴", points=4, category="animals", from_time="16:00", due_time="19:30"), "17:00", (None, 1, 3, 2, 3, 1, 3)),
 ]
-PERKS = [("🍝", "Pick what we have for dinner", 3), ("🌙", "Stay up 15 minutes later", 6), ("🚲", "An outing with one parent", 10),
-         ("🏕️", "Sleep in the living room tent", 15), ("🎂", "Bake any cake together", 20)]
+PERKS = [("🍝", "Pick what we have for dinner", 3, None), ("🌙", "Stay up 15 minutes later", 6, None), ("🚲", "An outing with one parent", 10, 60),
+         ("🏕️", "Sleep in the living room tent", 15, 90), ("🎂", "Bake any cake together", 20, 180)]
 WEEK = {1: dict.fromkeys(range(5), "school"), 2: dict.fromkeys(range(5), "school"), 3: dict.fromkeys((0, 2, 4), "daycare")}
 FIGURES = {
     1: dict(skin="tan", hair="spiky", haircolor="black", mouth="grin", clothes="hoodie", glasses="round", size="tall"),
@@ -110,7 +110,7 @@ ends = {today + timedelta(days=24)}
                         fields.add(f"{prefix}_{column}", value)
             forms.TaskForm.read(fields).create(db, start)
         db.executemany("INSERT INTO saved_jobs (icon, title, points, minutes, category) VALUES (?, ?, ?, ?, ?)", SAVED)
-        db.executemany("INSERT INTO perks (icon, title, level) VALUES (?, ?, ?)", PERKS)
+        db.executemany("INSERT INTO perks (icon, title, level, refill) VALUES (?, ?, ?, ?)", PERKS)
         for number, (quest, child) in enumerate(QUESTS):
             when = start + timedelta(days=number % HISTORY_DAYS + 1)
             forms.QuestForm.read(MultiDict({k: str(v) for k, v in quest.items()} | {"requires_approval": "1"}), start, True).save(db, None, start)
@@ -130,7 +130,7 @@ ends = {today + timedelta(days=24)}
         for ago in range(HISTORY_DAYS, -1, -1):
             live_through(db, now - timedelta(days=ago), now)
         for child in FIGURES:
-            hero.give_perk(db, 1, child, now)
+            hero.give_perk(db, 1, child, now - timedelta(days=4))
         hero.pick_theme(db, 1, "neon")
         hero.pick_theme(db, 2, "forest")
 

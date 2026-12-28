@@ -118,13 +118,14 @@ def logout():
 
 # Front page: what is waiting -------------------------------------------------------
 
-def act(action, *args, done: str | None = None, undo: str | None = None):
+def act(action, *args, done: str | None = None, undo=None):
     """Run one rule and go back to the front page, with the reason if it was refused, or a button to undo it."""
     db, now = current()
     try:
         row = action(db, *args, now)
         if undo:
-            flash({"text": f"Approved for {row['name']}: {row['title']}", "undo": undo}, "undo")
+            text = f"{'Given to' if callable(undo) else 'Approved for'} {row['name']}: {row['title']}"
+            flash({"text": text, "undo": undo(row) if callable(undo) else undo}, "undo")
         elif done:
             flash(done)
     except RuleError as error:
@@ -169,8 +170,8 @@ def index():
                       f"{day(goal['ends_on'], today)}",
               "earned": rules.goal_progress(db, goal), "tiers": rules.goal_tiers(goal)}
              for goal in rules.running_goals(db, now) + rules.ended_goals(db, now)]
-    perks = [dict(p, child=k) for k in kids for p in hero.perks(db, k["id"], hero.level_at(hero.stars_earned(db, k["id"])))
-             if p["state"] == "ready"]
+    perks = [dict(p, child=k) for k in kids for p in hero.perks(db, k["id"], hero.level_at(hero.stars_earned(db, k["id"])), now)
+             if p["state"] in ("ready", "picked")]
     nothing_to_do = not db.execute("SELECT 1 FROM tasks UNION ALL SELECT 1 FROM routines").fetchone()
     return render_template("admin/index.html", nothing_to_do=nothing_to_do, **put_up_parts(db, now), taps=taps, perks=perks, requests=requests, misses=misses, skip_days=skip_days,
                            goals=goals, kids=kids, day_changes=day_changes, day_picks=day_picks(today), day_types=rules.DAY_TYPES,
@@ -801,7 +802,17 @@ def remove_hero_rest(rest_id):
 
 @bp.post("/perk/<int:perk_id>/<int:child_id>/given")
 def give_perk(perk_id, child_id):
-    return act(hero.give_perk, perk_id, child_id)
+    return act(hero.give_perk, perk_id, child_id, undo=lambda given: url_for("admin.undo_perk", use_id=given["use"]))
+
+
+@bp.post("/perk/<int:perk_id>/<int:child_id>/not-now")
+def decline_perk(perk_id, child_id):
+    return act(hero.drop_pick, perk_id, child_id)
+
+
+@bp.post("/perk/given/<int:use_id>/undo")
+def undo_perk(use_id):
+    return act(hero.undo_perk, use_id, done="Undone. The treat is waiting for you again.")
 
 
 # Routines ------------------------------------------------------------------------------

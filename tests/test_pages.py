@@ -479,7 +479,11 @@ def test_a_restart_after_the_weekly_reset_keeps_a_longer_goal(house):
     assert house.balance(1) == 40
 
 
-VERSION_7 = """
+VERSION_8 = """
+        ALTER TABLE perks DROP COLUMN refill;
+        DROP TABLE perk_uses;
+        CREATE TABLE perks_given (perk_id INTEGER NOT NULL, child_id INTEGER NOT NULL, given_at TEXT NOT NULL, PRIMARY KEY (perk_id, child_id));"""
+VERSION_7 = VERSION_8 + """
         DROP TABLE completion_extras;
         DROP TABLE task_extras;"""
 VERSION_6 = VERSION_7 + """
@@ -524,10 +528,10 @@ def test_a_version_2_file_is_upgraded_and_shows_the_same_board(house):
     house.db.executescript(VERSION_2 + "PRAGMA user_version = 2;")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 8
+    assert house.scalar("PRAGMA user_version") == 9
     assert board_view.kids(house.db, at(12)) == before
     fresh = {r["name"]: re.sub(r"\s+|--.*", "", r["sql"]) for r in connect_new(house.folder / "new.db")}
-    for table in ("task_extras", "completion_extras", "saved_jobs", "one_live_claim", "child_week", "day_changes", "task_options", "hero_targets", "hero_rests", "perks", "perks_given"):
+    for table in ("task_extras", "completion_extras", "saved_jobs", "one_live_claim", "child_week", "day_changes", "task_options", "hero_targets", "hero_rests", "perks", "perk_uses"):
         assert re.sub(r"\s+", "", house.scalar("SELECT sql FROM sqlite_master WHERE name = ?", table)) == fresh[table]
 
 
@@ -551,11 +555,11 @@ def test_a_version_1_file_is_upgraded_and_keeps_its_stars(house):
         PRAGMA user_version = 1;""")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 8
+    assert house.scalar("PRAGMA user_version") == 9
     assert (house.balance(1), house.goal(at(12)), rules.running_goals(house.db, at(12))[0]["target"]) == (5, 5, 500)
     rules.sweep(house.db, at(8, day=date(2027, 1, 2)))
     assert house.scalar("SELECT COUNT(*) FROM family_goals") == 3
-    copy = connect(house.folder / "chores-before-version-8.db")
+    copy = connect(house.folder / "chores-before-version-9.db")
     assert copy.execute("PRAGMA user_version").fetchone()[0] == 1
     assert copy.execute("SELECT SUM(delta) FROM ledger").fetchone()[0] == 5
     copy.close()
@@ -594,3 +598,11 @@ def test_the_demo_seeds_and_opens(tmp_path):
     seed(tmp_path / "demo", clock)
     client = create_app({"DATA_DIR": tmp_path / "demo", "UTCNOW": clock}).test_client()
     assert "Maple House" in text(client.get("/"))
+
+
+def test_a_version_8_file_gets_good_days_for_its_perks(house):
+    house.db.execute("INSERT INTO perks (title, level) VALUES ('Movie', 2), ('Dinner', 3), ('Late', 5), ('Picnic', 7), ('Outing', 10), ('Fort', 15), ('Family day', 20)")
+    house.db.executescript(VERSION_8 + "INSERT INTO perks_given VALUES (1, 2, '2026-12-28T20:00:00+00:00'); PRAGMA user_version = 8;")
+    house.restart()
+    assert [r["refill"] for r in house.db.execute("SELECT refill FROM perks ORDER BY id")] == [None] * 4 + [60, 90, 180]
+    assert [tuple(r) for r in house.db.execute("SELECT perk_id, child_id, first, given_at FROM perk_uses")] == [(1, 2, 1, "2026-12-28T20:00:00+00:00")]

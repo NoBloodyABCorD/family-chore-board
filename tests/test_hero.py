@@ -68,7 +68,7 @@ def test_the_name_opens_the_hero_page(house):
     house.earn(1, 60, at(9))
     assert 'href="/hero/1"' in client.get("/").text
     page = client.get("/hero/1", headers={"HX-Request": "true"}).text
-    assert "Otis" in page and "Star Scout" in page and "/avatar/hero-knight-2-0/blue-" in page
+    assert "Otis" in page and "Squire" in page and "/avatar/hero-knight-2-0/blue-" in page
     house.db.execute("UPDATE children SET active = 0 WHERE id = 1")
     assert client.get("/hero/1").status_code == 404
 
@@ -194,7 +194,7 @@ def test_parents_set_perks_and_give_them_once(house):
     client.post("/admin/perk/2/1/given")  # level 5 is not reached
     client.post("/admin/perk/1/1/given")
     client.post("/admin/perk/1/1/given")
-    assert [tuple(r) for r in house.db.execute("SELECT perk_id, child_id FROM perks_given")] == [(1, 1)]
+    assert [tuple(r) for r in house.db.execute("SELECT perk_id, child_id FROM perk_uses")] == [(1, 1)]
     client.post("/admin/tasks/heroes", data={k: v[1:] for k, v in data.items()} | {"perk_id": ["2"]})
     assert "had it" in client.get("/hero/1").text  # removed, but the child had it
     assert "Pick dinner" not in client.get("/hero/2").text
@@ -228,3 +228,114 @@ def test_the_fox_theme_brings_ears_and_the_cub_early(house):
         assert [(p["name"], p["state"]) for p in page["world"][:2]] == [("Fox cub", "got"), ("Fox den", "next")]
         page = hero.page(house.db, dict(child, hero_theme="forest"), at(9))
         assert [(p["name"], p["level"], p["state"]) for p in page["world"][:1]] == [("Fox", 10, "next")]
+
+
+# Perks that come back
+
+PERKS = [("Movie", 2, None), ("Dinner", 3, None), ("Outing", 4, 20), ("Cake", 5, 0)]
+
+
+@pytest.fixture
+def perks(house):
+    """Child 1 at level 5 on DAY. Returns a function that gives the states of the four perks after some days."""
+    house.db.executemany("INSERT INTO perks (title, level, refill) VALUES (?, ?, ?)", PERKS)
+    rules.adjust(house.db, 1, 140, "A good start", at(8))
+    return lambda days: [p["state"] for p in hero.perks(house.db, 1, 5, later(days))]
+
+
+def test_small_perks_share_one_pick_and_bad_days_only_pause_it(house, perks):
+    assert perks(0) == ["ready"] * 4
+    for perk in (1, 3, 4):
+        hero.give_perk(house.db, perk, 1, later(0))
+    assert perks(0) == ["resting", "ready", "resting", "given"]  # the day itself does not count
+    for day in (1, 2, 3, 6, 7, 8):  # two days without stars between them
+        good(house, day)
+    assert hero.small_pick(house.db, 1, later(8)) == {"have": 6, "need": 7, "full": False}
+    hero.give_perk(house.db, 2, 1, later(8))  # the one for reaching level 3 does not empty the pick
+    good(house, 9)
+    assert perks(9) == ["open", "open", "resting", "given"]
+    assert perks(30)[:2] == ["open", "open"]
+    hero.pick_perk(house.db, 1, 1, later(9))
+    assert perks(9)[:2] == ["picked", "open"]
+    hero.pick_perk(house.db, 2, 1, later(9))  # thought again
+    assert perks(9)[:2] == ["open", "picked"]
+    with pytest.raises(rules.RuleError):
+        hero.give_perk(house.db, 1, 1, later(9))
+    hero.give_perk(house.db, 2, 1, later(10))
+    assert perks(10)[:2] == ["resting", "resting"]
+    assert hero.small_pick(house.db, 1, later(10))["have"] == 0
+
+
+def test_a_big_perk_fills_on_its_own_and_picks_do_not_pile_up(house, perks):
+    hero.give_perk(house.db, 1, 1, later(0))
+    hero.give_perk(house.db, 3, 1, later(0))
+    for day in range(1, 41):
+        good(house, day)
+    assert (perks(19)[2], perks(20)[2]) == ("resting", "open")
+    hero.pick_perk(house.db, 3, 1, later(40))
+    hero.pick_perk(house.db, 1, 1, later(40))
+    assert perks(40)[0] == perks(40)[2] == "picked"  # one does not take the other's place
+    hero.give_perk(house.db, 3, 1, later(40))
+    assert perks(41)[2] == "resting"
+    assert [p["state"] for p in hero.perks(house.db, 2, 1, later(40))] == ["later"] * 4  # nobody else's
+
+
+def test_good_days_use_the_number_of_that_day(house, perks):
+    hero.give_perk(house.db, 1, 1, later(0))
+    house.db.execute("INSERT INTO hero_targets VALUES (1, ?, 20)", (str(DAY + timedelta(days=2)),))
+    good(house, 1)
+    good(house, 2)
+    good(house, 3)
+    good(house, 3)
+    assert hero.good_days(house.db, 1, DAY, DAY + timedelta(days=4)) == 2
+
+
+def test_a_child_picks_and_a_parent_gives_or_says_not_now(house, perks):
+    client = house.app.test_client()
+    client.post("/admin/setup", data={"pin": "2468", "again": "2468", "keep": "1"})
+    assert "reached level 2" in client.get("/admin").text
+    client.post("/admin/perk/1/1/given")
+    client.post("/hero/1/perk/1/pick")  # nothing has filled up yet
+    assert house.scalar("SELECT COUNT(*) FROM perk_uses") == 1
+    for day in range(8):
+        good(house, day)
+    house.now = later(7)
+    page = client.get("/hero/1").text
+    assert "Pick one!" in page and "/hero/1/perk/1/pick" in page
+    assert "A grown-up knows!" in client.post("/hero/1/perk/1/pick", headers={"HX-Request": "true"}).text
+    client.post("/hero/1/perk/1/pick")  # a double tap changes nothing
+    assert "picked" in client.get("/admin").text
+    client.post("/admin/perk/1/1/not-now")
+    assert perks(7)[0] == "open"
+    client.post("/hero/1/perk/1/pick")
+    client.post("/hero/1/perk/1/back")
+    client.post("/hero/1/perk/1/pick")
+    page = client.post("/admin/perk/1/1/given", follow_redirects=True).text
+    assert "Given to Otis: Movie" in page
+    use = house.scalar("SELECT MAX(id) FROM perk_uses")
+    assert perks(7)[0] == "resting" and f"/admin/perk/given/{use}/undo" in page
+    client.post(f"/admin/perk/given/{use}/undo")
+    client.post(f"/admin/perk/given/{use}/undo")
+    assert perks(7)[0] == "picked"
+    client.post("/admin/perk/1/1/given")
+    client.post("/admin/perk/given/1/undo")  # the first one, long since used again
+    assert perks(7)[0] == "resting"
+
+
+def test_parents_set_the_good_days(house, perks):
+    client = house.app.test_client()
+    client.post("/admin/setup", data={"pin": "2468", "again": "2468", "keep": "1"})
+    data = {"perk_order": ["1", "2"], "perk_id": ["1", "3"], "perk_icon": ["", ""], "perk_title": ["Movie", "Outing"],
+            "perk_points": ["2", "4"], "perk_refill": ["", "45"], "pick_days": "5"}
+    assert "at least 1 good day" in client.post("/admin/tasks/heroes", data=data | {"pick_days": "0"}).text
+    assert "whole number" in client.post("/admin/tasks/heroes", data=data | {"perk_refill": ["", "x"]}).text
+    client.post("/admin/tasks/heroes", data=data)
+    assert [tuple(r) for r in house.db.execute("SELECT id, refill FROM perks WHERE active = 1")] == [(1, None), (3, 45)]
+    assert hero.pick_days(house.db) == 5
+    page = client.get("/admin/tasks/heroes").text
+    assert 'name="pick_days" type="number" min="1" max="365" value="5"' in page and 'value="45"' in page and 'value="None"' not in page
+
+
+def test_ranks_follow_the_theme():
+    assert hero.RANKS.keys() == hero.THEMES.keys()
+    assert {len(names) for names in hero.RANKS.values()} == {len(hero.RANK_LEVELS)}

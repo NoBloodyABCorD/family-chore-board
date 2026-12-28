@@ -55,7 +55,19 @@ THEMES = {
 HEARTS = 7
 GOOD_DAY = 10  # stars, until a parent sets another number for a child
 LOOK_BACK = 60  # days; hearts from before that make no difference any more
-RANKS = ((30, "Star Legend"), (20, "Star Hero"), (10, "Star Knight"), (5, "Star Ranger"), (1, "Star Scout"))
+PICK_DAYS = 7  # good days until the next small perk, until a parent sets another number
+RANK_LEVELS = (1, 5, 10, 20, 30)
+RANKS = {
+    "knight": ("Squire", "Shield Bearer", "Knight", "Champion", "Castle Legend"),
+    "pirate": ("Deckhand", "Lookout", "First Mate", "Captain", "Sea Legend"),
+    "forest": ("Seedling", "Forest Scout", "Leaf Ranger", "Forest Guardian", "Forest Legend"),
+    "neon": ("Spark", "Glow Runner", "Light Rider", "City Guardian", "Neon Legend"),
+    "fox": ("Fox Kit", "Trail Fox", "Clever Fox", "Moon Fox", "Fox Legend"),
+    "dino": ("Hatchling", "Dino Scout", "Bone Hunter", "Dino Rider", "Dino Legend"),
+    "robot": ("Little Bolt", "Gear Helper", "Inventor", "Robot Captain", "Robot Legend"),
+    "space": ("Cadet", "Pilot", "Astronaut", "Star Captain", "Space Legend"),
+    "super": ("Sidekick", "Rising Hero", "Superhero", "Mega Hero", "Super Legend"),
+}
 METALS = ("bronze", "silver", "gold", "rainbow")
 # icon, name, what is counted, and the count for each metal
 BADGES = {
@@ -98,14 +110,18 @@ def target(db, child_id: int, on: date) -> int:
     return row["stars"] if row else GOOD_DAY
 
 
+def _day_stars(db, child_id: int) -> dict[str, int]:
+    return dict(db.execute(
+        f"SELECT l.on_date, SUM(l.delta) FROM ledger l WHERE l.child_id = ? AND l.kind <> 'reward' "
+        f"AND l.ref_type IS NOT 'ledger' AND {rules.NOT_UNDONE} GROUP BY l.on_date", (child_id,)).fetchall())
+
+
 def hearts(db, child_id: int, today: date) -> dict:
     """A good day gives two hearts back, any other day takes one. Today only counts once it is good.
 
     Behaviour counts: stars a parent takes away and missed jobs lower a day's stars, spending does not.
     Days off, days the child is sick or away, and days without any job or routine take nothing."""
-    stars = dict(db.execute(
-        f"SELECT l.on_date, SUM(l.delta) FROM ledger l WHERE l.child_id = ? AND l.kind <> 'reward' "
-        f"AND l.ref_type IS NOT 'ledger' AND {rules.NOT_UNDONE} GROUP BY l.on_date", (child_id,)).fetchall())
+    stars = _day_stars(db, child_id)
     first = max(get_setting(db, "heroes_since", today.isoformat()), min(stars, default=today.isoformat()),
                 (today - timedelta(days=LOOK_BACK)).isoformat())
     left, on = HEARTS, date.fromisoformat(first)
@@ -136,20 +152,99 @@ def fresh(owned: int, left: int) -> int:
     return min(owned, -(-owned * left // 3)) if left > 0 else 0
 
 
-def perks(db, child_id: int, level: int) -> list[dict]:
-    """Every perk with its state for a child: given, ready (reached, not given yet) or later."""
-    rows = db.execute("SELECT p.*, g.given_at FROM perks p LEFT JOIN perks_given g ON g.perk_id = p.id AND g.child_id = ? "
-                      "WHERE p.active = 1 OR g.given_at IS NOT NULL ORDER BY p.level, p.id", (child_id,))
-    return [dict(p, icon=p["icon"] or "🎁", state="given" if p["given_at"] else "ready" if level >= p["level"] else "later")
-            for p in rows]
+def good_days(db, child_id: int, after: date, today: date) -> int:
+    """How many good days there were since a day, which does not count itself. Today counts once it is good."""
+    stars = _day_stars(db, child_id)
+    targets = db.execute("SELECT from_on, stars FROM hero_targets WHERE child_id = ? ORDER BY from_on", (child_id,)).fetchall()
+    days = ((after + timedelta(days=n)).isoformat() for n in range(1, (today - after).days + 1))
+    return sum(stars.get(on, 0) >= next((t["stars"] for t in reversed(targets) if t["from_on"] <= on), GOOD_DAY) for on in days)
 
 
-def give_perk(db, perk_id: int, child_id: int, now) -> None:
+def pick_days(db) -> int:
+    return int(get_setting(db, "perk_pick_days", str(PICK_DAYS)))
+
+
+def small_pick(db, child_id: int, now) -> dict | None:
+    """The pick all small perks share. It fills from the last one given; before that, from the very first small perk,
+    so that a new level never empties it. None as long as the child had no small perk."""
+    since = db.execute("SELECT COALESCE(MAX(given_at) FILTER (WHERE NOT first), MIN(given_at)) FROM perk_uses "
+                       "WHERE child_id = ? AND perk_id IN (SELECT id FROM perks WHERE refill IS NULL)", (child_id,)).fetchone()[0]
+    return _filled(db, child_id, since, pick_days(db), now) if since else None
+
+
+def _filled(db, child_id: int, given_at: str, need: int, now) -> dict:
+    have = min(need, good_days(db, child_id, rules.from_utc(given_at, now).date(), now.date()))
+    return {"have": have, "need": need, "full": have >= need}
+
+
+def perks(db, child_id: int, level: int, now) -> list[dict]:
+    """Every perk with its state for a child: later, ready (the first one, for reaching the level), open (can be picked),
+    picked (waits for a parent), resting (fills up with good days) or given (does not come back)."""
+    small, result = small_pick(db, child_id, now), []
+    for p in db.execute("SELECT p.*, (SELECT MAX(given_at) FROM perk_uses u WHERE u.perk_id = p.id AND u.child_id = :child) AS last, "
+                        "EXISTS (SELECT 1 FROM perk_uses u WHERE u.perk_id = p.id AND u.child_id = :child AND u.given_at IS NULL) AS asked "
+                        "FROM perks p WHERE p.active = 1 OR last IS NOT NULL ORDER BY p.level, p.id", {"child": child_id}):
+        fill = None
+        if not p["active"] or p["last"] and p["refill"] == 0:
+            state = "given"
+        elif level < p["level"]:
+            state = "later"
+        elif not p["last"]:
+            state = "ready"
+        else:
+            fill = small if p["refill"] is None else _filled(db, child_id, p["last"], p["refill"], now)
+            state = "picked" if p["asked"] else "open" if fill["full"] else "resting"
+        result.append(dict(p, icon=p["icon"] or "🎁", state=state, fill=fill, small=p["refill"] is None))
+    return result
+
+
+def _perk(db, perk_id: int, child_id: int, now, *states) -> dict:
+    perk = next((p for p in perks(db, child_id, level_at(stars_earned(db, child_id)), now) if p["id"] == perk_id), None)
+    if not perk or perk["state"] not in states:
+        raise rules.RuleError("That treat is not waiting any more.")
+    return perk
+
+
+def pick_perk(db, perk_id: int, child_id: int, now) -> None:
+    """The child wants this one. Another small one that still waits makes room for it."""
     with write(db):
-        perk = next((p for p in perks(db, child_id, level_at(stars_earned(db, child_id))) if p["id"] == perk_id), None)
-        if not perk or perk["state"] != "ready":
-            raise rules.RuleError("That one was already given, or the level is not reached.")
-        db.execute("INSERT INTO perks_given (perk_id, child_id, given_at) VALUES (?, ?, ?)", (perk_id, child_id, rules.to_utc(now)))
+        # A small perk can be picked while another one waits, because both use the same pick.
+        if _perk(db, perk_id, child_id, now, "open")["small"]:
+            db.execute("DELETE FROM perk_uses WHERE child_id = ? AND given_at IS NULL AND perk_id IN (SELECT id FROM perks WHERE refill IS NULL)",
+                       (child_id,))
+        db.execute("INSERT INTO perk_uses (perk_id, child_id) VALUES (?, ?)", (perk_id, child_id))
+
+
+def drop_pick(db, perk_id: int, child_id: int, now) -> None:
+    """The child thought again, or a parent said not now. The pick stays full."""
+    with write(db):
+        _perk(db, perk_id, child_id, now, "picked")
+        db.execute("DELETE FROM perk_uses WHERE perk_id = ? AND child_id = ? AND given_at IS NULL", (perk_id, child_id))
+
+
+def give_perk(db, perk_id: int, child_id: int, now) -> dict:
+    """Filling up starts here, so a parent who is late costs the child nothing twice."""
+    with write(db):
+        perk = _perk(db, perk_id, child_id, now, "ready", "picked")
+        if perk["state"] == "ready":
+            use = db.execute("INSERT INTO perk_uses (perk_id, child_id, first, given_at) VALUES (?, ?, 1, ?)",
+                             (perk_id, child_id, rules.to_utc(now))).lastrowid
+        else:
+            use = db.execute("UPDATE perk_uses SET given_at = ? WHERE perk_id = ? AND child_id = ? AND given_at IS NULL RETURNING id",
+                             (rules.to_utc(now), perk_id, child_id)).fetchone()["id"]
+        return {"use": use, "title": perk["title"], "name": db.execute("SELECT name FROM children WHERE id = ?", (child_id,)).fetchone()["name"]}
+
+
+def undo_perk(db, use_id: int, now) -> None:
+    """It waits for a parent again, if nothing was picked or given since."""
+    with write(db):
+        use = db.execute("SELECT u.*, p.refill FROM perk_uses u JOIN perks p ON p.id = u.perk_id WHERE u.id = ? AND u.given_at IS NOT NULL",
+                         (use_id,)).fetchone()
+        if not use or db.execute("SELECT 1 FROM perk_uses u JOIN perks p ON p.id = u.perk_id WHERE u.child_id = ? AND u.id > ? AND NOT u.first "
+                                 "AND (u.perk_id = ? OR p.refill IS NULL AND ? IS NULL)",
+                                 (use["child_id"], use_id, use["perk_id"], use["refill"])).fetchone():
+            raise rules.RuleError("That can't be undone any more.")
+        db.execute("DELETE FROM perk_uses WHERE id = ?" if use["first"] else "UPDATE perk_uses SET given_at = NULL WHERE id = ?", (use_id,))
 
 
 def pick_theme(db, child_id: int, theme: str) -> None:
@@ -235,11 +330,11 @@ def page(db, child, now) -> dict:
             coming["state"] = "next"
     parts = avatar.of(child) or avatar.clean({})
     return {
-        "level": level, "rank": next(name for at, name in RANKS if level >= at), "earned": earned,
+        "level": level, "rank": RANKS[theme][sum(level >= at for at in RANK_LEVELS) - 1], "earned": earned,
         "to_go": end - earned, "percent": (earned - start) * 100 // (end - start),
         "gear": gear, "world": world, "theme": theme, "hearts": energy, "all_hearts": HEARTS,
         "themes": [dict(t, key=key, open=level >= t["level"]) for key, t in THEMES.items()],
-        "perks": perks(db, child["id"], level),
+        "perks": perks(db, child["id"], level, now), "pick": small_pick(db, child["id"], now),
         "badges": badges(db, child["id"]),
         "today": now.date(), "week": week(db, child["id"], start_on), "last_week": week(db, child["id"], start_on - timedelta(days=7)),
         "picture": url_for("board.hero_picture", theme=theme, worn=working,

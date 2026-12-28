@@ -7,7 +7,7 @@ from pathlib import Path
 from flask import current_app, g
 
 SCHEMA = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 UPGRADES = {  # from this version to the next
     1: ("ALTER TABLE family_goals ADD COLUMN tiers TEXT NOT NULL DEFAULT '[]'",
         "DROP INDEX one_goal_per_start",
@@ -97,6 +97,18 @@ UPGRADES = {  # from this version to the next
   tapped_at     TEXT NOT NULL,
   PRIMARY KEY (completion_id, extra_id)
 )"""),
+    8: ("ALTER TABLE perks ADD COLUMN refill INTEGER CHECK (refill >= 0)",
+        # Big perks get their own number of good days, the small ones share one pick.
+        "UPDATE perks SET refill = CASE WHEN level >= 20 THEN 180 WHEN level >= 15 THEN 90 ELSE 60 END WHERE level >= 10",
+        """CREATE TABLE perk_uses (
+  id       INTEGER PRIMARY KEY,
+  perk_id  INTEGER NOT NULL REFERENCES perks(id),
+  child_id INTEGER NOT NULL REFERENCES children(id),
+  first    INTEGER NOT NULL DEFAULT 0,
+  given_at TEXT
+)""",
+        "INSERT INTO perk_uses (perk_id, child_id, first, given_at) SELECT perk_id, child_id, 1, given_at FROM perks_given ORDER BY given_at",
+        "DROP TABLE perks_given"),
 }
 
 

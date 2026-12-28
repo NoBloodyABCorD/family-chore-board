@@ -89,7 +89,7 @@ input.tiny{max-width:110px}
 }
 .steprow{display:flex; margin-bottom:7px}
 .steprow input{margin:0 5px 0 0 !important}
-.steprow [name$=_order]{flex:0 0 54px} .steprow [name$=_icon]{flex:0 0 74px} .steprow [name$=_points]{flex:0 0 60px; margin-right:0 !important}
+.steprow [name$=_order]{flex:0 0 54px} .steprow [name$=_icon]{flex:0 0 74px} .steprow [name$=_points]{flex:0 0 60px} .steprow [name$=_refill]{flex:0 0 78px} .steprow input:last-child{margin-right:0 !important}
 .tint{border-left:8px solid var(--kc); border-radius:10px}
 .short :first-child{flex:1} .short [name$=_stars]{flex:0 0 90px} .short select{flex:0 0 120px; margin:0}
 .row > .date{flex:0 0 158px}

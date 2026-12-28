@@ -200,6 +200,16 @@ def hero_theme(child_id):
     return hero_page(child_id) if is_htmx() else redirect(f"/hero/{child_id}", 303)
 
 
+@bp.post("/hero/<int:child_id>/perk/<int:perk_id>/<any(pick, back):choice>")
+def hero_perk(child_id, perk_id, choice):
+    db, now = current()
+    try:
+        (hero.pick_perk if choice == "pick" else hero.drop_pick)(db, perk_id, child_id, now)
+    except rules.RuleError:
+        pass  # the page that comes back shows how things stand
+    return hero_page(child_id) if is_htmx() else redirect(f"/hero/{child_id}", 303)
+
+
 @bp.get("/quest/<int:quest_id>/who")
 def quest(quest_id):
     db, now = current()

@@ -9,8 +9,10 @@
 {{ f.errors(form) }}
 <h2>Treats for reaching a level</h2>
 <form method="post" class="panel">
-  <p>A real privilege, such as picking dinner. The last number is the level. When a child gets there, it waits for you on the first page until you have given it.</p>
-  {{ f.rows(form.values.perks, "perk", "treat") }}
+  <p>A real privilege, such as picking dinner. When a child reaches the level, it waits for you on the first page until you have given it. After that it comes back with good days, and the child picks it on the hero page.</p>
+  <label>Good days until the next small treat<input class="tiny" name="pick_days" type="number" min="1" max="365" value="{{ form.values.pick_days }}" required></label>
+  <p class="hint">Each row ends with the level, then the good days until that treat is back. Leave the last box empty for a small treat: a child picks one of the small ones each time. With 0 a treat comes only once.</p>
+  {{ f.rows(form.values.perks, "perk", "treat", refill=true) }}
   {{ f.icon_list() }}
   <p class="hint">Now:{% for k in kids %} {{ k.name }} level {{ k.level }}{{ "," if not loop.last }}{% endfor %}. A level never drops when stars are spent or lost.</p>
   <button class="go">Save</button>

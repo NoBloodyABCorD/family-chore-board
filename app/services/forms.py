@@ -4,8 +4,8 @@ import json
 from datetime import date, datetime, time, timedelta
 from zoneinfo import available_timezones
 
-from ..db import get_setting, write
-from . import avatar, theme
+from ..db import get_setting, set_setting, write
+from . import avatar, hero, theme
 from .rules import DAY_TYPES, from_utc, to_utc, week_start
 from .scoring import Routine, Task
 
@@ -88,15 +88,16 @@ class Form:
         chosen = [kind for kind in DAY_TYPES if kind in data.getlist("day_types")]
         return ",".join(chosen) if 0 < len(chosen) < len(DAY_TYPES) else None
 
-    def rows(self, data, prefix, label) -> list[dict]:
+    def rows(self, data, prefix, label, extra=None) -> list[dict]:
         """The steps of a routine or the choices of a job, in the order given. An emptied name removes the row."""
         rows = []
-        for order, row_id, title, icon, points in zip(
-                *(data.getlist(f"{prefix}_{column}") for column in ("order", "id", "title", "icon", "points"))):
+        columns = [data.getlist(f"{prefix}_{column}") for column in ("order", "id", "title", "icon", "points")]
+        more = data.getlist(f"{prefix}_{extra}") if extra else []
+        for order, row_id, title, icon, points, value in zip(*columns, more or [""] * len(columns[0])):
             if title.strip():
                 rows.append({"order": int(order) if order.isascii() and order.isdigit() else 99,
                              "id": int(row_id) if row_id.isascii() and row_id.isdigit() else "",
-                             "title": title.strip()[:60], "icon": icon.strip()[:16], "points": self.stars(points, label)})
+                             "title": title.strip()[:60], "icon": icon.strip()[:16], "points": self.stars(points, label)} | ({extra: value.strip()} if extra else {}))
         return sorted(rows, key=lambda r: r["order"])
 
     @staticmethod
@@ -363,14 +364,18 @@ class PerkForm(Form):
 
     @classmethod
     def load(cls, db):
-        rows = db.execute("SELECT id, title, icon, level AS points FROM perks WHERE active = 1 ORDER BY level, id")
-        return cls({"perks": cls.padded([dict(r, icon=r["icon"] or "") for r in rows])})
+        rows = db.execute("SELECT id, title, icon, level AS points, refill FROM perks WHERE active = 1 ORDER BY level, id")
+        return cls({"perks": cls.padded([dict(r, icon=r["icon"] or "") for r in rows]), "pick_days": hero.pick_days(db)})
 
     @classmethod
     def read(cls, data):
         form = cls({})
-        rows = form.rows(data, "perk", "The level")
-        form.values = {"perks": cls.padded(rows)}
+        rows = form.rows(data, "perk", "The level", extra="refill")
+        for r in rows:
+            r["refill"] = form.stars(r["refill"], "The number of good days") if r["refill"] else None
+        form.values = {"perks": cls.padded(rows), "pick_days": form.stars(data.get("pick_days", str(hero.PICK_DAYS)), "The number of good days")}
+        if form.values["pick_days"] == 0:
+            form.errors.append("Choose at least 1 good day for the small treats.")
         if any(r["points"] < 2 for r in rows) and not form.errors:
             form.errors.append("Choose level 2 or higher. Everyone starts at level 1.")
         return form
@@ -378,12 +383,14 @@ class PerkForm(Form):
     def save(self, db) -> None:
         """A removed perk is switched off, so the children it was given to still see it."""
         with write(db):
+            set_setting(db, "perk_pick_days", str(self.values["pick_days"]))
             db.execute("UPDATE perks SET active = 0")
             for r in (r for r in self.values["perks"] if r["title"]):
-                values = (r["title"], r["icon"] or None, r["points"])
-                if not r["id"] or not db.execute("UPDATE perks SET title = ?, icon = ?, level = ?, active = 1 WHERE id = ?",
+                values = (r["title"], r["icon"] or None, r["points"], r["refill"])
+                if not r["id"] or not db.execute("UPDATE perks SET title = ?, icon = ?, level = ?, refill = ?, active = 1 WHERE id = ?",
                                                  (*values, r["id"])).rowcount:
-                    db.execute("INSERT INTO perks (title, icon, level) VALUES (?, ?, ?)", values)
+                    db.execute("INSERT INTO perks (title, icon, level, refill) VALUES (?, ?, ?, ?)", values)
+            db.execute("DELETE FROM perk_uses WHERE given_at IS NULL AND perk_id IN (SELECT id FROM perks WHERE active = 0)")
 
 
 class BadgeForm(Form):

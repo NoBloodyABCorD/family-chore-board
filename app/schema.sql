@@ -10,7 +10,7 @@
 
 PRAGMA journal_mode = WAL;       -- stored in the file
 PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
-PRAGMA user_version = 8;
+PRAGMA user_version = 9;
 
 CREATE TABLE children (
   id     INTEGER PRIMARY KEY,                   -- never reused: a child taken off the board keeps their row
@@ -290,17 +290,20 @@ CREATE TABLE perks (                                -- what a child may do on re
   title  TEXT NOT NULL,
   icon   TEXT,
   level  INTEGER NOT NULL CHECK (level > 1),
-  active INTEGER NOT NULL DEFAULT 1
+  active INTEGER NOT NULL DEFAULT 1,
+  refill INTEGER CHECK (refill >= 0)                -- good days until it is back; 0 = only once, NULL = shares the small pick
 );
 
-CREATE TABLE perks_given (
+CREATE TABLE perk_uses (
+  id       INTEGER PRIMARY KEY,
   perk_id  INTEGER NOT NULL REFERENCES perks(id),
   child_id INTEGER NOT NULL REFERENCES children(id),
-  given_at TEXT NOT NULL,
-  PRIMARY KEY (perk_id, child_id)
+  first    INTEGER NOT NULL DEFAULT 0,              -- 1 = the one for reaching the level, on top of the picks
+  given_at TEXT                                     -- empty while a pick waits for a parent
 );
 
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
 -- family_name, timezone, week_start (0-6, default 5 = Saturday), pin_hash, currency_name,
 -- award_presets (JSON list of {label, delta}), look (JSON, see services/theme.py), weather_look,
+-- perk_pick_days (good days until the next small perk, default 7),
 -- swept_until (UTC timestamp), secret_key, setup_read (1 once setup.toml or the start page has been used)

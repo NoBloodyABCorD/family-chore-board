@@ -75,14 +75,15 @@
 {% endmacro %}
 
 {# The steps of a routine, the choices of a job or the extras of a goal. #}
-{% macro rows(items, prefix, word, ordered=true, least=0, most=1000) %}
+{% macro rows(items, prefix, word, ordered=true, least=0, most=1000, refill=false) %}
 {% for s in items %}
 <div class="steprow">
   {% if ordered %}<input type="hidden" name="{{ prefix }}_id" value="{{ s.id }}">
   <input name="{{ prefix }}_order" type="number" min="1" max="99" value="{{ loop.index }}" aria-label="Order">{% endif %}
   <input name="{{ prefix }}_icon" value="{{ s.icon }}" maxlength="16" list="icons" placeholder="icon" aria-label="Icon">
   <input name="{{ prefix }}_title" value="{{ s.title }}" maxlength="60" placeholder="new {{ word }}" aria-label="{{ word|capitalize }} {{ loop.index }}">
-  <input name="{{ prefix }}_points" type="number" min="{{ least }}" max="{{ most }}" value="{{ s.points }}" aria-label="Stars">
+  <input name="{{ prefix }}_points" type="number" min="{{ least }}" max="{{ most }}" value="{{ s.points }}" aria-label="{{ 'Level' if refill else 'Stars' }}">
+  {% if refill %}<input name="{{ prefix }}_refill" type="number" min="0" max="1000" value="{{ '' if s.refill is none else s.refill }}" placeholder="small" aria-label="Good days until it is back">{% endif %}
 </div>
 {% endfor %}
 {% endmacro %}

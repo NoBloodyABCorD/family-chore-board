@@ -46,7 +46,8 @@ Stars add up to rewards and to goals the whole family shares.
 ### Every child is a hero
 
 A tap on a child's face opens their own page. Every star ever earned counts toward the next level, and spending stars
-never lowers it. Levels bring gear, pets, places and real treats that you choose, such as picking dinner.
+never lowers it. Levels bring gear, pets, places and real treats that you choose, such as picking dinner. Treats come
+back after enough good days.
 
 <table>
 <tr>
@@ -270,7 +271,8 @@ to silver, gold and rainbow. Levels are shown on this page only, so the board do
 - **Themes**: each child picks one. Knights, pirates, a magic forest, foxes and a neon city are open from the start, dinosaurs open
   at level 4, robots at 6, space at 9 and superheroes at 12.
 - **Treats** are real privileges for reaching a level, such as picking dinner. They wait on the first parent page until they
-  are marked as given.
+  are marked as given. After that they come back with good days: the small ones share one pick after 7 good days, and a big one
+  such as an outing has its own number. A day that is not good only pauses this.
 
 Parents set the treats, the stars for a good day and sick days under **Jobs**, **Heroes**.
 
