@@ -7,11 +7,11 @@
 Use it on any phone, tablet or computer. Hang one on the wall if you like, but you do not have to.<br>
 Stars add up to rewards and to goals the whole family shares.
 
-[Heroes](#every-child-is-a-hero) · [Jobs](#jobs-that-fit-real-days) · [Hero perks](#hero-perks-that-come-back) · [Parents](#one-place-for-parents) · [Start](#start) · [How stars work](#how-stars-work)
+[Heroes](#every-child-is-a-hero) · [Jobs](#jobs-that-fit-real-days) · [Hero perks](#hero-perks-that-come-back) · [Prizes](#prizes-and-family-goals) · [Parents](#one-place-for-parents) · [Start](#start) · [How stars work](#how-stars-work)
 
-<img src="docs/board.webp" width="900" alt="The board: three children side by side with their jobs and stars, two family goals, the quests, and a paper summer landscape">
+<img src="docs/party.gif" width="900" alt="The board with three children. Theo taps a job and a star burst answers, a parent approves it, 15 stars fly to Theo, and the family goal is reached with confetti">
 
-<sub>The family in all pictures is invented.</sub>
+<sub>A tap, a parent's yes, and the family goal is reached. The family in all pictures is invented.</sub>
 
 </div>
 
@@ -32,10 +32,11 @@ pets, places and ranks.
 
 <table>
 <tr>
-<td width="46%"><img src="docs/hero-neon.webp" alt="Theo's hero page at level 6 in the neon city, with seven hearts, the stars of the week and three pieces of gear"></td>
+<td width="46%"><img src="docs/level.gif" alt="Theo's hero page opens with a new level: the number 7, a ribbon and confetti, then the hearts fill and the gear pops in"></td>
 <td>
 
-**Levels only go up.** Every star ever earned counts. Spending stars or missing a job never lowers a level.
+**Levels only go up.** Every star ever earned counts. Spending stars or missing a job never lowers a level, and a new one
+comes with confetti.
 
 **Good days keep the gear awake.** They fill the hearts. After too many slow days the newest piece falls asleep, until the
 next good days wake it.
@@ -52,8 +53,7 @@ next good days wake it.
 
 ## Jobs that fit real days
 
-Big pictures and few words, for children who are still learning to read. A job can be worth more before a set time. Stars burst
-out when a job is tapped and fly to the child when a parent says yes, and a new level or a full goal brings confetti.
+Big pictures and few words, for children who are still learning to read. A job can be worth more before a set time.
 
 <table>
 <tr>
@@ -75,9 +75,9 @@ out when a job is tapped and fly to the child when a parent says yes, and a new 
 <tr>
 <td valign="top">
 
-**Routines, step by step.** Morning and bedtime open into steps to tick off, with a bonus for finishing in time.
+**Routines, step by step.** Morning and bedtime open into steps to tick off, with confetti and a bonus for finishing in time.
 
-<img src="docs/routine.webp" alt="A bedtime routine with four steps, each worth one star">
+<img src="docs/routine.gif" alt="Four bedtime steps ticked off one after the other, with confetti after the last">
 
 </td>
 <td valign="top">
@@ -90,6 +90,11 @@ out when a job is tapped and fly to the child when a parent says yes, and a new 
 </tr>
 </table>
 
+- **At the right time.** Dinner can come onto the board at 5 pm and the bedtime routine at 6:30, so mornings show only what
+  mornings need.
+- **Potty training too.** A job can be tapped each time it happens, such as using the big potty, or once a day, such as
+  after a dry night. These never count as missed.
+
 ## Hero perks that come back
 
 Levels also open hero perks: real privileges that you choose, such as picking dinner or staying up a little later. They
@@ -99,13 +104,28 @@ refill: after one is used, good days bring it back. A slower day only pauses the
 
 The refilling perks take ideas from the CDC's [tips on using rewards](https://www.cdc.gov/parenting-toddlers/responding-to-behavior/using-rewards.html) with young children. This project isn't affiliated with or endorsed by the CDC.
 
-## Prizes for the stars they earn
+## Prizes and family goals
 
-A tap on a child's stars opens their prizes: the rewards you set, what they can ask for now, and how many stars the rest
-still needs. Nothing is spent before a parent says yes. The same stars also fill **goals the whole family shares**, such
-as a movie trip.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-<img src="docs/prizes.webp" width="100%" alt="Finn's prizes on shelves: two to ask for now, and two with the stars still to go">
+**Every child has a prize shelf.** A tap on their stars opens it: the rewards you set, what they can ask for now, and how many
+stars the rest still needs. Nothing is spent before a parent says yes.
+
+<img src="docs/prizes.gif" alt="A tap on Finn's stars opens the prizes. They land on their shelves: two to ask for now, and two with the stars still to go">
+
+</td>
+<td width="50%" valign="top">
+
+**The whole family fills one jar.** The same stars also count toward shared goals, such as a movie trip. A tap on a goal
+shows what each child put in, always in the same order.
+
+<img src="docs/jar.gif" alt="A tap on the movie trip opens a jar. The stars of Finn, Maya and Theo drop in as orange, pink and blue layers, and the lid goes on">
+
+</td>
+</tr>
+</table>
 
 ## One place for parents
 
@@ -290,6 +310,15 @@ under each other. On its side, they stand next to each other. A big monitor gets
 than fit, the board scrolls.
 
 <img src="docs/phone.webp" width="300" alt="The board on a phone, with one job per line">
+
+</details>
+
+<details>
+<summary><b>Celebrations</b></summary>
+
+Small animations mark a tapped job, a parent's yes, a finished routine, a reached goal and a new level, and play when a hero
+page, the prizes or a goal's jar opens. Each screen shows a celebration once. A device that is set to reduce motion shows
+the board without them.
 
 </details>
 
