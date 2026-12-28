@@ -9,7 +9,11 @@
         <div class="ksub">{% if kid.day %}<span class="day">{{ icon(kid.day.icon) }} {{ kid.day.label }}</span> {% endif %}<b>+{{ stars(kid.week) }}</b> <span class="wk">this week</span></div>
       </div>
     </a>
+    {% if kid.prizes %}
+    <a class="bank" href="/prizes/{{ kid.id }}" hx-get="/prizes/{{ kid.id }}" hx-target="#sheet"><b>{{ stars(kid.balance) }}</b><span>{{ kid.prizes }}</span></a>
+    {% else %}
     <div class="bank"><b>{{ stars(kid.balance) }}</b><span>to spend</span></div>
+    {% endif %}
   </div>
   <div class="tiles">
     {% for tile in kid.shown %}<div class="cell{% if tile.leaves %} leaving" style="animation-delay:{{ tile.leaves - 1 }}s{% endif %}">{% include "_tile.html" %}</div>{% endfor %}

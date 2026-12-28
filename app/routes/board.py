@@ -255,22 +255,36 @@ def take_back(completion_id):
     return board_or_home(db, now, close_sheet=True)
 
 
-@bp.get("/reward/<int:reward_id>/who")
-def reward(reward_id):
+def prizes_sheet(db, child_id):
+    child = next((c for c in board_view.children(db) if c["id"] == child_id), None) or abort(404)
+    return {"kind": "prizes", "kid": child, "has": rules.available(db, child_id), "rewards": board_view.rewards(db)}
+
+
+@bp.get("/prizes/<int:child_id>")
+def prizes(child_id):
     db, now = current()
-    row = db.execute("SELECT * FROM rewards WHERE id = ? AND active = 1", (reward_id,)).fetchone() or abort(404)
-    choices = board_view.reward_choices(db, row, board_view.kids(db, now))
-    return sheet_or_page(db, now, {"kind": "reward", "reward": dict(row, icon=row["icon"] or "🎁"), "choices": choices})
+    return sheet_or_page(db, now, prizes_sheet(db, child_id))
+
+
+@bp.get("/prizes/<int:child_id>/<int:reward_id>")
+def reward(child_id, reward_id):
+    db, now = current()
+    sheet = prizes_sheet(db, child_id)
+    row = next((r for r in sheet["rewards"] if r["id"] == reward_id), None) or abort(404)
+    return sheet_or_page(db, now, dict(sheet, kind="reward", reward=row))
 
 
 @bp.post("/reward/<int:reward_id>/request")
 def request_reward(reward_id):
     db, now = current()
+    back = "back" in request.form
+    child_id = request.form.get("back" if back else "child_id", type=int)
     try:
-        if "back" in request.form:
-            rules.take_back_request(db, reward_id, request.form.get("back", type=int), now)
-        else:
-            rules.request_reward(db, reward_id, request.form.get("child_id", type=int), now)
+        (rules.take_back_request if back else rules.request_reward)(db, reward_id, child_id, now)
     except rules.RuleError:
         pass
-    return board_or_home(db, now, "#shop", close_sheet=True)
+    if not is_htmx():
+        return redirect(f"/prizes/{child_id}", 303)
+    # Back to the prizes, where this one now waits for a grown-up.
+    sheet = render_template("_sheet.html", sheet=prizes_sheet(db, child_id))
+    return board_or_home(db, now) + f'<div id="sheet" hx-swap-oob="innerHTML">{sheet}</div>'

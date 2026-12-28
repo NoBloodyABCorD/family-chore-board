@@ -1,0 +1,33 @@
+{# The rewards on shelves, for one child: what they can ask for now, and how many stars the rest still needs.
+   Expects: sheet.kid, sheet.has, sheet.rewards (as on the board). #}
+{% from "_face.html" import face %}
+{% set kid = sheet.kid %}
+<div class="sheet-layer {{ kid.color }}">
+  <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
+  <section class="sheet party" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="flags">
+      <svg width="100%" height="48" aria-hidden="true"><defs><pattern id="flags" width="176" height="48" patternUnits="userSpaceOnUse">
+        <path fill="var(--b1,#d8433a)" d="M3 7h38L22 48z"/><path fill="#ffc93c" d="M47 7h38L66 48z"/><path fill="#3d9b52" d="M91 7h38l-19 41z"/><path fill="#5b3fb8" d="M135 7h38l-19 41z"/><path fill="#8a5a22" d="M0 4h176v4H0z"/>
+      </pattern></defs><rect width="100%" height="48" fill="url(#flags)"/></svg>
+      <h2 id="sheet-title">{{ icon('🎁') }} Prizes</h2>
+    </div>
+    <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
+    <div class="purse">{{ face(kid) }}<span>{{ kid.name }} <b>{{ stars(sheet.has) }}</b></span></div>
+    <div class="shelves">
+      {% for r in sheet.rewards %}
+      {% set asked = kid.id in r.asked_by %}
+      <a class="ware{% if asked %} asked{% elif sheet.has >= r.cost %} can{% endif %}" href="/prizes/{{ kid.id }}/{{ r.id }}" hx-get="/prizes/{{ kid.id }}/{{ r.id }}" hx-target="#sheet">
+        <span class="ware-ic">{{ icon(r.icon) }}</span>
+        <span class="ware-tag">
+          <span class="tv">{{ stars(r.cost) }}</span>
+          <span class="tn">{{ r.title }}</span>
+          {% if asked %}<span class="tm">waiting for a <span class="plus">grown-up</span></span>
+          {% elif sheet.has >= r.cost %}<span class="tm">{{ icon('tick') }} you can ask!</span>
+          {% else %}<span class="bar"><i style="width:{{ [sheet.has, 0]|max * 100 // r.cost }}%"></i></span><span class="tm">{{ stars(r.cost - sheet.has) }} to go{% if r.big_goal %} · big goal{% endif %}</span>{% endif %}
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="sheet-foot">You get these with the stars you earn. A grown-up says yes first.</div>
+  </section>
+</div>

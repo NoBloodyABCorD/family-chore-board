@@ -635,7 +635,7 @@ def request_reward(db, reward_id: int, child_id: int, now: datetime) -> None:
         reward = db.execute("SELECT * FROM rewards WHERE id = ? AND active = 1", (reward_id,)).fetchone()
         child = db.execute("SELECT 1 FROM children WHERE id = ? AND active = 1", (child_id,)).fetchone()
         if not reward or not child:
-            raise RuleError("That reward is not in the shop.")
+            raise RuleError("That reward is no longer on the shelf.")
         if available(db, child_id) < reward["cost"]:
             raise RuleError("Not enough stars yet.")
         db.execute("INSERT INTO redemptions (child_id, reward_id, cost, requested_at) VALUES (?, ?, ?, ?) "

@@ -35,14 +35,14 @@ def board(db, now: datetime) -> dict:
         "family_name": get_setting(db, "family_name", "Our family"),
         "day_label": day_label(now.date()), "clock": hour, "clock_ampm": ampm,
         "on": now.date().isoformat(), "skip_day": rules.is_skip_day(db, now.date()),
-        "goals": [_goal(db, g, now) for g in rules.running_goals(db, now)], "kids": kids(db, now), "rewards": _rewards(db),
+        "goals": [_goal(db, g, now) for g in rules.running_goals(db, now)], "kids": kids(db, now),
         "quests": [dict(q, last=_until(q["until"], now)) for q in quests.on_board(db, now)],
     }
 
 
 def kids(db, now) -> list[dict]:
     tasks, later_tasks = _tasks_to_show(db, now)
-    result = []
+    result, shelf = [], rewards(db)
     for child in children(db):
         mine = [tile for t in tasks if t["child_id"] == child["id"] and (tile := task_tile(db, t, now))]
         scheduled = rules.scheduled_routines(db, now.date(), child["id"])
@@ -58,6 +58,8 @@ def kids(db, now) -> list[dict]:
         result.append({"id": child["id"], "name": child["name"], "color": child["color"], "avatar": child["avatar"],
                        "day": day_tag(db, child["id"], now.date()),
                        "balance": rules.balance(db, child["id"]), "week": rules.week_stars(db, child["id"], now),
+                       # The word under the stars, which open the prizes. None without any rewards.
+                       "prizes": shelf and ("asked" if any(child["id"] in r["asked_by"] for r in shelf) else "prizes"),
                        "tiles": tiles, "shown": [t for t in tiles if t["leaves"] != 0],
                        "more_at": label(time.fromisoformat(min(later))) if later else None,
                        "past": [t for t in tiles if t["leaves"] == 0]})
@@ -252,22 +254,8 @@ def _goal(db, goal, now) -> dict:
             "next": next((t for t in tiers if not t["reached"]), None)}  # None: all of it is reached
 
 
-def _rewards(db) -> list[dict]:
-    rows = db.execute("SELECT * FROM rewards WHERE active = 1 ORDER BY sort, id").fetchall()
-    return [dict(r, icon=r["icon"] or "🎁", asked_by=_asked(db, r["id"])) for r in rows]
-
-
-def _asked(db, reward_id) -> list:
-    return db.execute("SELECT c.* FROM redemptions d JOIN children c ON c.id = d.child_id "
-                      "WHERE d.reward_id = ? AND d.status = 'pending' ORDER BY c.sort", (reward_id,)).fetchall()
-
-
-def reward_choices(db, reward, kids) -> list[dict]:
-    asked = {a["id"] for a in _asked(db, reward["id"])}
-    choices = []
-    for kid in kids:
-        has = rules.available(db, kid["id"])
-        choices.append({"kid": kid, "has": has, "asked": kid["id"] in asked, "to_go": max(0, reward["cost"] - has),
-                        "percent": max(0, min(100, has * 100 // reward["cost"])),
-                        "can_ask": has >= reward["cost"] and kid["id"] not in asked})
-    return choices
+def rewards(db) -> list[dict]:
+    """What the stars can get, each with the ids of the children who asked for it."""
+    asked = db.execute("SELECT reward_id, child_id FROM redemptions WHERE status = 'pending'").fetchall()
+    return [dict(r, icon=r["icon"] or "🎁", asked_by={a["child_id"] for a in asked if a["reward_id"] == r["id"]})
+            for r in db.execute("SELECT * FROM rewards WHERE active = 1 ORDER BY sort, id")]

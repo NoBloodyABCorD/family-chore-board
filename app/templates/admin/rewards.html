@@ -12,7 +12,7 @@
   <a class="open" href="/admin/rewards/{{ r.id }}"><span class="pic">{{ icon(r.icon or '🎁') }}</span><span class="what"><b>{{ r.title }}</b><small>{{ stars(r.cost) }}{% if r.big_goal %} · big goal{% endif %}</small></span></a>
   {{ f.movers("/admin/rewards/%d" % r.id, r.title, loop) }}
 </section>
-{% else %}<p class="empty">No rewards in the shop.</p>
+{% else %}<p class="empty">No rewards yet.</p>
 {% endfor %}
 {% for r in rewards if not r.active %}
 <a class="panel item off" href="/admin/rewards/{{ r.id }}"><span class="pic">{{ icon(r.icon or '🎁') }}</span><span class="what"><b>{{ r.title }}</b><small>{{ stars(r.cost) }} · switched off</small></span></a>

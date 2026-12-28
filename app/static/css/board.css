@@ -168,7 +168,7 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
 
 .notice{background:var(--card); border:2px solid var(--line); border-radius:22px; padding:8px 14px; font-size:16px; line-height:1.35}
 
-/* ---------- shop ---------- */
+/* ---------- quests ---------- */
 .shop{border:2px solid var(--line); border-radius:22px; padding:6px 12px 9px; background:var(--card)}
 .strip-head{display:flex; align-items:baseline; margin-bottom:4px}
 .strip-head h2{font-size:23px; line-height:1.15; margin-right:9px; white-space:nowrap}
@@ -180,8 +180,40 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
 .card .av{display:inline-flex; width:24px; height:24px; margin:-4px 4px -4px 0; font-size:14px; vertical-align:middle; border-width:1px}
 .card .tv{font-size:23px; color:var(--wait)}
 .ric{font-size:24px; line-height:1.2}
-.reward.asked{background:#fff6e1; border:2px dashed #d0952a}
-.reward.asked .tm{color:var(--wait)}
+/* ---------- prizes ---------- */
+/* The stars of a child are the button. They take no more height than the plain number. */
+a.bank{display:block; margin:-7px 0 -7px 8px; padding:3px 0}
+a.bank b{display:block; padding:5px 13px 3px; border-radius:99px; background:var(--kt); font-size:29px; line-height:1; color:#fff}
+a.bank > span{margin-top:2px; font-size:14px; line-height:1.1; text-align:center; color:var(--kt)}
+a.bank:active,.ware:active{transform:scale(.98)}
+.sheet.party{padding:0 0 14px; background:#fff3d9; text-align:center}
+.flags svg{display:block}
+.flags h2{margin:12px 70px 0; font-size:38px; line-height:1}
+.party > .sh-close{position:sticky; top:10px; z-index:1; float:right; margin:-88px 12px 0 0}
+.purse{display:inline-flex; align-items:center; margin:9px 0 0; padding:2px 13px 2px 3px; border:2px solid var(--kc); border-radius:99px; background:var(--ks); font-size:17px; line-height:1.1}
+.purse b{margin-left:4px; font:800 22px/1 'Baloo 2','Andika',sans-serif; color:var(--kt)}
+.purse .av{width:38px; height:38px; margin-right:7px; font-size:21px}
+/* No gap between the columns: the boards under the rewards make one shelf. */
+.shelves{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:4px 16px 6px}
+.ware{position:relative; display:flex; flex-direction:column; padding-top:12px}
+.ware-ic{position:relative; padding-bottom:19px; background:linear-gradient(#b9793a 13px,#8a5a22 13px) 0 100%/100% 16px no-repeat; font-size:62px; line-height:1.1}
+/* The last shelf goes on to the edge when it is not full. */
+.ware:last-child .ware-ic::after{content:''; position:absolute; bottom:0; left:100%; width:0; height:16px; background:linear-gradient(#b9793a 13px,#8a5a22 13px)}
+.shelves .ware:nth-child(4n+1) .ware-ic::after{width:300%}
+.shelves .ware:nth-child(4n+2) .ware-ic::after{width:200%}
+.shelves .ware:nth-child(4n+3) .ware-ic::after{width:100%}
+.ware-tag{flex:1; margin:6px 7px 4px; padding:7px 8px 8px; border:2px solid #e0cfa8; border-radius:12px; background:#fffdf8}
+.ware-tag .tv{display:block; margin:0; font-size:28px; color:var(--wait)}
+.ware-tag .tn{font-size:18px}
+.ware-tag .tm{margin-top:2px}
+.ware.asked .ware-tag{border:2px dashed #d0952a; background:#fff6e1}
+.ware.asked .tm{color:var(--wait)}
+.ware.can .ware-tag{border-color:#8fd3a8; background:#eaf7ee}
+.ware.can .tm{color:#1f6b42}
+.ware .bar{height:11px; margin:4px 0 0}
+.party .sheet-foot{padding:4px 18px 0; color:#5f4f25}
+.to-prizes{display:flex; align-items:center; min-height:48px; font-size:18px; color:var(--kt)}
+.to-prizes .i{margin-right:8px}
 
 /* ---------- quests ---------- */
 .quests{border-color:#d6c9f4; background:#faf7ff}
@@ -361,12 +393,12 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
 .perks form{flex:1; display:flex; min-width:0}
 .perks button{flex:1; display:flex; align-items:center; min-width:0; min-height:58px; padding:5px 10px 5px 7px; text-align:left}
 .perks .open .tm{color:var(--wait)}
-.pick{display:flex; flex-wrap:wrap; align-items:center; margin:2px 0 8px; font-size:17px; color:var(--dim)}
-.pick .dots{display:flex; flex:none; margin-right:12px}
-.pick .dots i{width:26px; height:26px; margin-right:5px; border:3px solid #d8d1bf; border-radius:50%; background:#fff}
-.pick .dots .on{border-color:#d9961a; background:#ffc933}
-.pick .bar{flex:1 1 160px; height:14px; margin-right:12px}
-.pick.full > span:last-child{color:var(--kt); font-size:20px}
+.hero .pick{display:flex; flex-wrap:wrap; align-items:center; margin:2px 0 8px; font-size:17px; color:var(--dim)}
+.hero .pick .dots{display:flex; flex:none; margin-right:12px}
+.hero .pick .dots i{width:26px; height:26px; margin-right:5px; border:3px solid #d8d1bf; border-radius:50%; background:#fff}
+.hero .pick .dots .on{border-color:#d9961a; background:#ffc933}
+.hero .pick .bar{flex:1 1 160px; height:14px; margin-right:12px}
+.hero .pick.full > span:last-child{color:var(--kt); font-size:20px}
 .badges{grid-template-columns:repeat(3,minmax(0,1fr))}
 .badges li{position:relative; min-height:78px; padding:7px 9px 6px 76px; border:2px solid #e0d9c7; border-radius:16px; background:#fff}
 .badges .tn{font-size:18px}
@@ -467,6 +499,15 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .step{padding:5px 9px}
   .step .tic{width:42px; height:42px; font-size:25px; margin-right:10px}
   .step .tn{font-size:20px}
+  .sheet.party{padding:0 0 10px}
+  .shelves{grid-template-columns:repeat(2,minmax(0,1fr)); padding:2px 8px 4px}
+  .ware-ic{font-size:50px}
+  .shelves .ware:nth-child(n) .ware-ic::after{width:0}
+  .shelves .ware:nth-child(2n+1) .ware-ic::after{width:100%}
+  .ware-tag .tn{font-size:16px}
+  .ware-tag .tv{font-size:24px}
+  .purse{font-size:15px}
+  .purse .av{width:30px; height:30px}
 }
 @media (max-width:380px){h1{padding-left:10px; padding-right:10px; font-size:21px}}
 /* A narrow child's part has no room for the kind of day and the words after the week's stars. */
@@ -513,13 +554,15 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .kid .av.pic,.kid .av{width:38px; height:38px; margin:0 6px 0 0; font-size:22px}
   .kn{font-size:21px}
   .bank b{font-size:24px}
+  a.bank b{padding:4px 9px 2px; font-size:21px}
+  a.bank > span{font-size:13px}
   .tic{width:28px; height:28px; font-size:17px; border-radius:9px}
   .tile{padding:3px 6px 3px 5px}
   .tn{font-size:16px}
   .tm{font-size:13px}
   .tv{font-size:19px; margin-left:4px}
 }
-/* Little height, such as a tablet or a phone on its side: the shop is one line, and the figures are a bit smaller. */
+/* Little height, such as a tablet or a phone on its side: the quests are one line, and the figures are a bit smaller. */
 @media (min-width:561px) and (max-height:780px) and (orientation:landscape){
   .shop{display:flex; align-items:center; padding:6px 10px}
   .strip-head{margin:0}
@@ -549,6 +592,9 @@ a.tile:active,button.tile:active,a.card:active,.who:active,.step:active{transfor
   .step{padding:3px 12px; margin-bottom:6px}
   .step-in{min-height:50px}
   .step .tic{width:44px; height:44px; font-size:27px}
+  .sheet.party{padding:0 0 8px}
+  .ware{padding-top:6px}
+  .ware-ic{font-size:46px}
 }
 /* Big screens are read from further away. The landscape already grows with the page. */
 @media (min-width:900px) and (min-height:1250px) and (orientation:portrait){.wrap{max-width:1000px} .wrap > :not(.friends),.sheet{zoom:1.12}}

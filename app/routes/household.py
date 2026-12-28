@@ -1,4 +1,4 @@
-"""More parent pages: the shop and the family goals, the settings, and the first setup."""
+"""More parent pages: the rewards and the family goals, the settings, and the first setup."""
 
 from zoneinfo import ZoneInfo, available_timezones
 

@@ -9,7 +9,7 @@ Stars add up to rewards and to goals the whole family shares.
 
 [Heroes](#every-child-is-a-hero) · [Jobs](#jobs-that-fit-real-days) · [Hero perks](#hero-perks-that-come-back) · [Parents](#one-place-for-parents) · [Start](#start) · [How stars work](#how-stars-work)
 
-<img src="docs/board.webp" width="900" alt="The board: three children side by side with their jobs and stars, two family goals, the shop, and a paper summer landscape">
+<img src="docs/board.webp" width="900" alt="The board: three children side by side with their jobs and stars, two family goals, the quests, and a paper summer landscape">
 
 <sub>The family in all pictures is invented.</sub>
 
@@ -98,8 +98,13 @@ refill: after one is used, good days bring it back. A slower day only pauses the
 
 The refilling perks take ideas from the CDC's [tips on using rewards](https://www.cdc.gov/parenting-toddlers/responding-to-behavior/using-rewards.html) with young children. This project isn't affiliated with or endorsed by the CDC.
 
-Stars can also be spent in a **shop** with the rewards and prices you set, and they fill **goals the whole family shares**,
-such as a movie trip.
+## Prizes for the stars they earn
+
+A tap on a child's stars opens their prizes: the rewards you set, what they can ask for now, and how many stars the rest
+still needs. Nothing is spent before a parent says yes. The same stars also fill **goals the whole family shares**, such
+as a movie trip.
+
+<img src="docs/prizes.webp" width="100%" alt="Finn's prizes on shelves: two to ask for now, and two with the stars still to go">
 
 ## One place for parents
 
@@ -111,7 +116,7 @@ backups. A wrong tap or approval can be undone.
 <th width="25%">Approve jobs</th>
 <th width="25%">Plan the week</th>
 <th width="25%">Make their figures</th>
-<th width="25%">Fill the shop</th>
+<th width="25%">Choose the prizes</th>
 </tr>
 <tr>
 <td><img src="docs/parents.webp" alt="Jobs waiting for a parent, with Approve and Not done yet"></td>
@@ -192,7 +197,7 @@ docker compose exec chore-board flask --app app reset-pin
 | Jobs and routines | **Jobs** and **Routines** |
 | Jobs you put on the board when they are needed | **Jobs**, **As needed** |
 | Names, order, figures and favorite colors, and who is on the board | **Children** |
-| The shop and the family goals | **Rewards** |
+| The prizes and the family goals | **Rewards** |
 | Board name, time zone, first day of the week, award buttons, season, live weather | **Settings**, at the bottom of the first page |
 
 A child you take off the board keeps their stars, jobs and history, and can come back.

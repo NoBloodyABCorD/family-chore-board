@@ -77,27 +77,6 @@
 </section>
 {% endif %}
 
-{% if rewards %}
-<section class="shop" id="shop">
-  <div class="strip-head"><h2>Shop</h2><span>pick something to save for</span></div>
-  <div class="cards">
-    {% for r in rewards %}
-    <div class="cell">
-      <a class="card reward{% if r.asked_by %} asked{% endif %}" href="/reward/{{ r.id }}/who" hx-get="/reward/{{ r.id }}/who" hx-target="#sheet">
-        <span class="card-top"><span class="ric">{{ icon(r.icon) }}</span><span class="tv">{{ stars(r.cost) }}</span></span>
-        <span class="tn">{{ r.title }}</span>
-        <span class="tm">
-          {%- if r.asked_by %}{% for k in r.asked_by %}{{ face(k) }}{% endfor %}{{ r.asked_by|map(attribute='name')|join(', ') }} asked
-          {%- elif r.big_goal %}big goal
-          {%- else %}ask a grown-up{% endif -%}
-        </span>
-      </a>
-    </div>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
 {# The children in the landscape. The block keeps the space free; the figures stand near the bottom of the page,
    behind the flowers and other things at the front of the picture. #}
 {% if friends %}

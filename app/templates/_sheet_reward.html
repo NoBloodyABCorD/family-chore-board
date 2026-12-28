@@ -1,28 +1,28 @@
-{# Ask for a reward. Children who cannot afford it yet see how far they have to go.
-   Expects: sheet.reward, sheet.choices (kid, can_ask, asked, percent, to_go). #}
+{# One child asks for a reward, or takes the request back. Without enough stars they see how far they have to go.
+   Expects: sheet.kid, sheet.has, sheet.reward (as on the board). #}
 {% from "_face.html" import face %}
-{% set r = sheet.reward %}
-<div class="sheet-layer gold">
+{% set kid, r = sheet.kid, sheet.reward %}
+{% set asked = kid.id in r.asked_by %}
+<div class="sheet-layer {{ kid.color }}">
   <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
     <div class="sheet-head">
       <div class="sh-ic">{{ icon(r.icon) }}</div>
       <div class="grow">
         <h2 id="sheet-title">{{ r.title }} · {{ stars(r.cost) }}</h2>
-        <div class="sh-sub">Who wants to ask for this?</div>
+        <div class="sh-sub">{% if asked %}Waiting for a grown-up{% elif sheet.has >= r.cost %}Shall we ask a grown-up?{% else %}Keep going, you are on your way!{% endif %}</div>
       </div>
       <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
     </div>
     <form class="pick" method="post" action="/reward/{{ r.id }}/request" hx-post="/reward/{{ r.id }}/request" hx-target="#live" hx-swap="outerHTML">
-      {% for c in sheet.choices %}
-      <button class="who {{ c.kid.color }}" name="{{ 'back' if c.asked else 'child_id' }}" value="{{ c.kid.id }}"{% if not c.can_ask and not c.asked %} disabled{% endif %}>
-        {{ face(c.kid) }}
-        <span class="kn">{{ c.kid.name }}</span>
-        <span class="bar"><i style="width:{{ c.percent }}%"></i></span>
-        <span class="tm">{% if c.asked %}Waiting for a grown-up… {{ icon('back') }} Tap to take it back{% elif c.to_go %}{{ stars(c.to_go) }} to go{% else %}has {{ stars(c.has) }}{% endif %}</span>
+      <button class="who {{ kid.color }}" name="{{ 'back' if asked else 'child_id' }}" value="{{ kid.id }}"{% if not asked and sheet.has < r.cost %} disabled{% endif %}>
+        {{ face(kid) }}
+        <span class="kn">{{ kid.name }}</span>
+        <span class="bar"><i style="width:{{ [[sheet.has, 0]|max * 100 // r.cost, 100]|min }}%"></i></span>
+        <span class="tm">{% if asked %}{{ icon('back') }} Tap to take it back{% elif sheet.has < r.cost %}{{ stars(r.cost - sheet.has) }} to go{% else %}Tap to ask{% endif %}</span>
       </button>
-      {% endfor %}
     </form>
+    <a class="to-prizes" href="/prizes/{{ kid.id }}" hx-get="/prizes/{{ kid.id }}" hx-target="#sheet">{{ icon('back') }} Back to the prizes</a>
     <div class="sheet-foot">A grown-up says yes before any stars are spent.</div>
   </section>
 </div>

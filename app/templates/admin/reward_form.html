@@ -13,7 +13,7 @@
   {% if reward %}<p class="hint">A new price counts from now on. A child who has already asked pays the old one.</p>{% endif %}
   {{ f.icon_picker(v.icon) }}
   <label class="check"><input type="checkbox" name="big_goal"{% if v.big_goal %} checked{% endif %}> Mark it as a big goal to save for</label>
-  {% if reward %}<label class="check"><input type="checkbox" name="active"{% if v.active %} checked{% endif %}> In the shop</label>{% endif %}
+  {% if reward %}<label class="check"><input type="checkbox" name="active"{% if v.active %} checked{% endif %}> On the prize shelf</label>{% endif %}
   <div class="actions"><button class="go">Save</button><a class="button" href="/admin/rewards">Cancel</a></div>
 </form>
 {% endblock %}

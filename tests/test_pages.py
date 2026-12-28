@@ -76,10 +76,27 @@ def test_finished_jobs_are_one_tap_away(house, client):
 
 def test_reward_request_reaches_the_parents(house, client):
     house.earn(1, 20, at(9))
-    assert text(client.get("/reward/1/who")).count("disabled") == 2
+    assert "disabled" not in text(client.get("/prizes/1/1")) and "disabled" in text(client.get("/prizes/2/1"))
     client.post("/reward/1/request", data={"child_id": 1}, headers=HTMX)
     client.post("/reward/1/request", data={"child_id": 2}, headers=HTMX)
     assert [r["child_id"] for r in house.db.execute("SELECT * FROM redemptions")] == [1]
+
+
+def test_a_childs_stars_open_the_prizes(house, client):
+    house.earn(1, 20, at(9))
+    board = text(client.get("/"))
+    assert 'href="/prizes/1"' in board and "Game time" not in board  # the rewards are not on the board
+    mine, other = (text(client.get(f"/prizes/{child}", headers=HTMX)) for child in (1, 2))
+    assert "you can ask!" in mine and "<html" not in mine and "to go" in other
+    assert "<html" in text(client.get("/prizes/1"))
+    assert client.get("/prizes/99").status_code == client.get("/prizes/1/99").status_code == 404
+    asked = text(client.post("/reward/1/request", data={"child_id": 1}, headers=HTMX))
+    assert "<span>asked</span>" in asked and 'class="ware asked"' in asked  # the board, and the prizes again
+    assert client.post("/reward/1/request", data={"back": 1}).headers["Location"] == "/prizes/1"
+    house.db.execute("UPDATE rewards SET active = 0")
+    house.db.commit()
+    board = text(client.get("/"))
+    assert "/prizes/" not in board and "to spend" in board
 
 
 def test_children_take_back_a_job_and_a_request(house, client):
@@ -99,11 +116,11 @@ def test_children_take_back_a_job_and_a_request(house, client):
 
     house.earn(1, 20, at(16))
     client.post("/reward/1/request", data={"child_id": 1})
-    assert 'name="back" value="1"' in text(client.get("/reward/1/who"))
+    assert 'name="back" value="1"' in text(client.get("/prizes/1/1"))
     client.post("/reward/1/request", data={"back": 1})
-    assert "Otis asked" not in text(client.get("/")) and rules.available(house.db, 1) == 20
+    assert "<span>asked</span>" not in text(client.get("/")) and rules.available(house.db, 1) == 20
     client.post("/reward/1/request", data={"child_id": 1})
-    assert "Otis asked" in text(client.get("/"))
+    assert "<span>asked</span>" in text(client.get("/"))
 
 
 def test_titles_are_escaped(house, client):
