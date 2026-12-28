@@ -37,6 +37,8 @@ Stars add up to rewards and to goals the whole family shares.
 
 **Routines.** Morning and bedtime open into steps to tick off, with a bonus for finishing in time.
 
+**Choices and extras.** Dinner can be worth more for eating it all, and a little more for putting the dishes away.
+
 **A shop.** Stars buy the rewards you choose, once a parent says yes.
 
 </td>
@@ -57,8 +59,8 @@ back after enough good days.
 </tr>
 </table>
 
-There are nine themes to pick from. **Quests** are extra jobs that any child can take from the board. They earn badges
-and never cost stars.
+There are nine themes to pick from, each with its own gear and ranks. **Quests** are extra jobs that any child can take
+from the board, once or again on the days you choose. They earn badges and never cost stars.
 
 ### For the parents
 
@@ -268,8 +270,8 @@ to silver, gold and rainbow. Levels are shown on this page only, so the board do
   takes one, and below three of seven hearts the newest gear falls asleep until the next good days. Days off, sick days and
   days without jobs take nothing.
 - **Pets and places** come with higher levels and stay.
-- **Themes**: each child picks one. Knights, pirates, a magic forest, foxes and a neon city are open from the start, dinosaurs open
-  at level 4, robots at 6, space at 9 and superheroes at 12.
+- **Themes**: each child picks one, and the gear and the rank under the name match it. Knights, pirates, a magic forest,
+  foxes and a neon city are open from the start, dinosaurs open at level 4, robots at 6, space at 9 and superheroes at 12.
 - **Treats** are real privileges for reaching a level, such as picking dinner. They wait on the first parent page until they
   are marked as given. After that they come back with good days: the small ones share one pick after 7 good days, and a big one
   such as an outing has its own number. A day that is not good only pauses this.
