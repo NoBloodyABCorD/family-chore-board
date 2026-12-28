@@ -814,7 +814,7 @@ def decline_perk(perk_id, child_id):
 
 @bp.post("/perk/given/<int:use_id>/undo")
 def undo_perk(use_id):
-    return act(hero.undo_perk, use_id, done="Undone. The treat is waiting for you again.")
+    return act(hero.undo_perk, use_id, done="Undone. The perk is waiting for you again.")
 
 
 # Routines ------------------------------------------------------------------------------

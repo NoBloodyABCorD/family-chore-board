@@ -52,7 +52,7 @@
 {% for p in perks %}
 <section class="panel item {{ p.child.color }}">
   {{ face(p.child) }}
-  <div class="what"><b>{{ p.child.name }}</b> {% if p.state == "picked" %}picked{% else %}reached level {{ p.level }}:{% endif %} {{ icon(p.icon) }} {{ p.title }}<small>{% if p.state == "picked" %}After {{ p.fill.need }} good days. The next ones count from when you tap Given.{% else %}A treat you chose for this level{% endif %}</small></div>
+  <div class="what"><b>{{ p.child.name }}</b> {% if p.state == "picked" %}picked{% else %}reached level {{ p.level }}:{% endif %} {{ icon(p.icon) }} {{ p.title }}<small>{% if p.state == "picked" %}After {{ p.fill.need }} good days. The next ones count from when you tap Given.{% else %}A hero perk you chose for this level{% endif %}</small></div>
   <div class="actions">
     {{ button("/admin/perk/%d/%d/given" % (p.id, p.child.id), "Given", "go") }}
     {% if p.state == "picked" %}{{ button("/admin/perk/%d/%d/not-now" % (p.id, p.child.id), "Not now") }}{% endif %}

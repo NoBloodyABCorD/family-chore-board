@@ -7,7 +7,7 @@
 Use it on any phone, tablet or computer. Hang one on the wall if you like, but you do not have to.<br>
 Stars add up to rewards and to goals the whole family shares.
 
-[Heroes](#every-child-is-a-hero) · [Jobs](#jobs-that-fit-real-days) · [Treats](#treats-that-come-back) · [Parents](#one-place-for-parents) · [Start](#start) · [How stars work](#how-stars-work)
+[Heroes](#every-child-is-a-hero) · [Jobs](#jobs-that-fit-real-days) · [Hero perks](#hero-perks-that-come-back) · [Parents](#one-place-for-parents) · [Start](#start) · [How stars work](#how-stars-work)
 
 <img src="docs/board.webp" width="900" alt="The board: three children side by side with their jobs and stars, two family goals, the shop, and a paper summer landscape">
 
@@ -89,12 +89,12 @@ Big pictures and few words, for children who are still learning to read. A job c
 </tr>
 </table>
 
-## Treats that come back
+## Hero perks that come back
 
-Levels also open real treats that you choose, such as picking dinner or staying up a little later. Treats are perks that
+Levels also open hero perks: real privileges that you choose, such as picking dinner or staying up a little later. They
 refill: after one is used, good days bring it back. A slower day only pauses the count.
 
-<img src="docs/treats.webp" width="100%" alt="My treats: 3 of 7 good days, staying up 15 minutes later is picked, and bigger treats open at levels 10, 15 and 20">
+<img src="docs/perks.webp" width="100%" alt="Hero perks: 3 of 7 good days, staying up 15 minutes later is ready to ask for, and bigger perks open at levels 10, 15 and 20">
 
 The refilling perks take ideas from the CDC's [tips on using rewards](https://www.cdc.gov/parenting-toddlers/responding-to-behavior/using-rewards.html) with young children. This project isn't affiliated with or endorsed by the CDC.
 
@@ -308,16 +308,16 @@ clothes. Until a figure is made, the board shows the first letter of the name in
 </details>
 
 <details>
-<summary><b>Hero pages, treats and quests in detail</b></summary>
+<summary><b>Hero pages, perks and quests in detail</b></summary>
 
 - **Hearts**: a day with 10 stars gives two hearts, any other day takes one. Below three of seven hearts the newest gear
   falls asleep. Days off, sick days and days without jobs take nothing.
-- **Treats** wait on the first parent page until they are marked as given. After that the small ones share one pick after
+- **Hero perks** wait on the first parent page until they are marked as given. After that the small ones share one pick after
   7 good days, and a big one such as an outing has its own number.
 - **Quests** count for a badge you choose. One can come back on chosen days, for example "The dogs' dinner", every day
   from 4 pm until 7:30 pm, for whoever takes it first. If nobody does it, it goes away until the next day.
 
-Parents set the treats, the stars for a good day and sick days under **Jobs**, **Heroes**, and add quests under **Jobs**,
+Parents set the perks, the stars for a good day and sick days under **Jobs**, **Heroes**, and add quests under **Jobs**,
 **Quests**.
 
 </details>

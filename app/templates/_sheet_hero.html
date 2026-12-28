@@ -64,7 +64,7 @@
       <h3>My pets and places <small>you get these with levels</small></h3>
       <ul class="gear world">{{ pieces(hero.world) }}</ul>
       {% if hero.perks %}
-      <h3>My treats</h3>
+      <h3>Hero perks</h3>
       {% if hero.pick %}
       <div class="pick{% if hero.pick.full %} full{% endif %}">
         {% if hero.pick.need <= 10 %}<span class="dots" aria-hidden="true">{% for n in range(hero.pick.need) %}<i{% if n < hero.pick.have %} class="on"{% endif %}></i>{% endfor %}</span>

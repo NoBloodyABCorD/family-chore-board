@@ -384,7 +384,7 @@ class PerkForm(Form):
             r["refill"] = form.stars(r["refill"], "The number of good days") if r["refill"] else None
         form.values = {"perks": cls.padded(rows), "pick_days": form.stars(data.get("pick_days", str(hero.PICK_DAYS)), "The number of good days")}
         if form.values["pick_days"] == 0:
-            form.errors.append("Choose at least 1 good day for the small treats.")
+            form.errors.append("Choose at least 1 good day for the small perks.")
         if any(r["points"] < 2 for r in rows) and not form.errors:
             form.errors.append("Choose level 2 or higher. Everyone starts at level 1.")
         return form

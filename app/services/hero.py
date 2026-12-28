@@ -201,7 +201,7 @@ def perks(db, child_id: int, level: int, now) -> list[dict]:
 def _perk(db, perk_id: int, child_id: int, now, *states) -> dict:
     perk = next((p for p in perks(db, child_id, level_at(stars_earned(db, child_id)), now) if p["id"] == perk_id), None)
     if not perk or perk["state"] not in states:
-        raise rules.RuleError("That treat is not waiting any more.")
+        raise rules.RuleError("That perk is not waiting any more.")
     return perk
 
 
