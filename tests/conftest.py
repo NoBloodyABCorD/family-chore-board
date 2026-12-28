@@ -67,6 +67,11 @@ class House:
         return task, *(self.db.execute("INSERT INTO task_options (task_id, title, points) VALUES (?, ?, ?)",
                                        (task, title, points)).lastrowid for title, points in (("Ate all", 5), ("Ate some", 2)))
 
+    def extras(self, task):
+        """Two things to do on top of a job, for 2 stars and 1."""
+        return [self.db.execute("INSERT INTO task_extras (task_id, title, icon, points) VALUES (?, ?, '🍽️', ?)", (task, title, points)).lastrowid
+                for title, points in (("Dishes away", 2), ("No complaints", 1))]
+
     def bedtime(self, children=(1, 2, 3), **columns):
         row = {"title": "Bedtime", "quick_until": "20:30", "quick_bonus": 5} | columns
         routine = self.db.execute(f"INSERT INTO routines ({','.join(row)}) VALUES ({','.join('?' * len(row))})",

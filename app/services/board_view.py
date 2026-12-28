@@ -103,9 +103,11 @@ def task_tile(db, row, now) -> dict:
         "choices": [dict(o, icon=o["icon"] or row["icon"] or "⭐", chosen=False,
                          value=replace(task, points=o["points"]).value_at(today, when))
                     for o in rules.task_options(db, row["id"])],
+        "extras": [dict(e, icon=e["icon"] or "⭐", chosen=False) for e in rules.task_extras(db, row["id"])], "added": [],
     }
+    tile["pick"] = bool(tile["choices"] or tile["extras"])
     if tile["choices"]:
-        tile.update(pick=True, value=max(c["value"] for c in tile["choices"]))
+        tile.update(value=max(c["value"] for c in tile["choices"]))
     tap = db.execute("SELECT c.*, o.title AS choice FROM completions c LEFT JOIN task_options o ON o.id = c.option_id "
                      "WHERE c.task_id = ? AND c.on_date = ? AND c.status <> 'rejected'", (row["id"], on)).fetchone()
     if tap:  # the value froze at the tap
@@ -115,9 +117,15 @@ def task_tile(db, row, now) -> dict:
             tile["ended"] = _local(tap["decided_at"] or tap["created_at"], now)
         tile.update(state="pending" if waiting else "done", quick=False, value=tap["value"], choice=tap["choice"],
                     at=label(rules.from_utc(tap["created_at"], now)),
-                    pick=tile["pick"] and still_open, back=tap["id"] if still_open else None)
+                    pick=waiting and bool(tile["extras"] or tile["choices"] and still_open),
+                    back=tap["id"] if still_open else None)
         for choice in tile["choices"]:
             choice["chosen"] = choice["id"] == tap["option_id"]
+        added = rules.tapped_extras(db, tap["id"])
+        tile["added"] = [e["icon"] or "⭐" for e in added if e["granted"]]
+        tile["base"] = tap["value"] - sum(e["worth"] for e in added if e["granted"])
+        for extra in tile["extras"]:
+            extra["chosen"] = extra["id"] in {e["id"] for e in added}
         return tile
     miss = db.execute(
         "SELECT m.*, (SELECT delta FROM ledger WHERE ref_type = 'miss' AND ref_id = m.id AND delta < 0) AS taken, "

@@ -41,6 +41,7 @@ JOBS = [  # child, then the form's fields
     *((child, dict(title="Dinner", icon="🍝")) for child in (1, 2, 3)),
 ]
 DINNER = [("😋", "Ate all", "5"), ("🥄", "Ate some", "2")]  # a job with choices
+EXTRAS = [("🍽️", "Put my dishes away", "2"), ("😊", "Ate without complaining", "1")]  # on top of dinner
 QUESTS = [  # the last number is the child who did it during the week
     (dict(title="Read aloud to Finn", icon="📖", points=8, category="reader"), 1),
     (dict(title="Carry in the shopping", icon="🛒", points=6, category="helper"), 1),
@@ -103,9 +104,10 @@ ends = {today + timedelta(days=24)}
             fields = MultiDict({k: str(v) for k, v in job.items() if k != "day_types"} | {"requires_approval": "1", "children": str(child)})
             fields.setlist("days", EVERY_DAY)
             fields.setlist("day_types", job.get("day_types", []))
-            for number, choice in enumerate(DINNER if job["title"] == "Dinner" else ()):
-                for column, value in zip(("order", "id", "icon", "title", "points"), (str(number), "", *choice)):
-                    fields.add(f"option_{column}", value)
+            for prefix, rows in (("option", DINNER), ("extra", EXTRAS)) if job["title"] == "Dinner" else ():
+                for number, row in enumerate(rows):
+                    for column, value in zip(("order", "id", "icon", "title", "points"), (str(number), "", *row)):
+                        fields.add(f"{prefix}_{column}", value)
             forms.TaskForm.read(fields).create(db, start)
         db.executemany("INSERT INTO saved_jobs (icon, title, points, minutes, category) VALUES (?, ?, ?, ?, ?)", SAVED)
         db.executemany("INSERT INTO perks (icon, title, level) VALUES (?, ?, ?)", PERKS)

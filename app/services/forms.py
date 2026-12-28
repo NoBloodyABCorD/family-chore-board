@@ -140,19 +140,21 @@ class TaskForm(Form):
     def blank(cls, today: date):
         return cls({"kind": "chore", "title": "", "icon": "", "points": 5, "quick_bonus": 0, "quick_until": None,
                     "due_time": None, "due_date": today.isoformat(), "miss_penalty": 0, "requires_approval": 1,
-                    "active": 1, "days": list(range(7)), "day_types": None, "children": [], "options": cls.padded([])})
+                    "active": 1, "days": list(range(7)), "day_types": None, "children": [], "options": cls.padded([]), "extras": cls.padded([])})
 
     @classmethod
     def load(cls, db, task):
         days = [r["weekday"] for r in db.execute("SELECT weekday FROM task_days WHERE task_id = ?", (task["id"],))]
         return cls({**dict(task), "icon": task["icon"] or "", "days": sorted(days), "children": [task["child_id"]],
-                    "options": cls.padded(cls.load_rows(db, "task_options", "task_id", task["id"]))})
+                    "options": cls.padded(cls.load_rows(db, "task_options", "task_id", task["id"])),
+                    "extras": cls.padded(cls.load_rows(db, "task_extras", "task_id", task["id"]))})
 
     @classmethod
     def read(cls, data, task=None):
         """An existing job keeps its kind and child, so its history stays true."""
         form = cls({})
         options = form.rows(data, "option", "Stars for a choice")
+        extras = form.rows(data, "extra", "Stars for an extra")
         kind = task["kind"] if task else "oneoff" if data.get("kind") == "oneoff" else "chore"
         form.values = {
             "kind": kind, "title": form.text(data, "title", "The name", 60), "icon": data.get("icon", "").strip()[:16],
@@ -164,8 +166,10 @@ class TaskForm(Form):
             "days": form.days(data) if kind == "chore" else [],
             "day_types": form.day_types(data) if kind == "chore" else None,
             "children": [] if task else form.numbers(data, "children", "at least one child"),
-            "options": cls.padded(options),
+            "options": cls.padded(options), "extras": cls.padded(extras),
         }
+        if extras and not form.values["requires_approval"]:
+            form.errors.append("A job with extras needs a parent's approval, because the child adds them while it waits.")
         if len(options) == 1:
             form.errors.append("Give at least two choices, or none.")
         elif options:
@@ -208,6 +212,7 @@ class TaskForm(Form):
 
     def _save_parts(self, db, task_id) -> None:
         self.save_rows(db, "task_options", "task_id", task_id, self.values["options"])
+        self.save_rows(db, "task_extras", "task_id", task_id, self.values["extras"])
         db.execute("DELETE FROM task_days WHERE task_id = ?", (task_id,))
         db.executemany("INSERT INTO task_days (task_id, weekday) VALUES (?, ?)",
                        [(task_id, d) for d in self.values["days"]])

@@ -1,4 +1,4 @@
--- Chore board database, version 7. db.py upgrades older files.
+-- Chore board database, version 8. db.py upgrades older files.
 --
 -- Conventions
 --   *_at     UTC timestamp, 'YYYY-MM-DDTHH:MM:SSZ'
@@ -10,7 +10,7 @@
 
 PRAGMA journal_mode = WAL;       -- stored in the file
 PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
-PRAGMA user_version = 7;
+PRAGMA user_version = 8;
 
 CREATE TABLE children (
   id     INTEGER PRIMARY KEY,                   -- never reused: a child taken off the board keeps their row
@@ -132,6 +132,16 @@ CREATE TABLE task_options (                         -- a job with choices: the c
   active  INTEGER NOT NULL DEFAULT 1
 );
 
+CREATE TABLE task_extras (                          -- what a child can do on top of a job, such as clearing the plate
+  id      INTEGER PRIMARY KEY,
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  title   TEXT NOT NULL,
+  icon    TEXT,
+  points  INTEGER NOT NULL CHECK (points >= 0),
+  sort    INTEGER NOT NULL DEFAULT 0,
+  active  INTEGER NOT NULL DEFAULT 1
+);
+
 CREATE TABLE quest_claims (
   id          INTEGER PRIMARY KEY,
   quest_id    INTEGER NOT NULL REFERENCES tasks(id),
@@ -151,13 +161,21 @@ CREATE TABLE completions (                          -- one row per accepted tap
   step_id    INTEGER REFERENCES routine_steps(id),
   claim_id   INTEGER REFERENCES quest_claims(id),   -- quest
   on_date    TEXT NOT NULL,
-  value      INTEGER NOT NULL CHECK (value >= 0),   -- LOCKED at the tap
+  value      INTEGER NOT NULL CHECK (value >= 0),   -- LOCKED at the tap, with its granted extras
   status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
   created_at TEXT NOT NULL,
   decided_at TEXT,
   decided_by TEXT CHECK (decided_by IN ('parent','system')),  -- system: paid at the tap, or the child took it back or picked another choice
   option_id  INTEGER REFERENCES task_options(id),   -- the choice, for a job with choices
   CHECK ((task_id IS NOT NULL) + (step_id IS NOT NULL) + (claim_id IS NOT NULL) = 1)
+);
+CREATE TABLE completion_extras (                    -- the extras of one tap
+  completion_id INTEGER NOT NULL REFERENCES completions(id),
+  extra_id      INTEGER NOT NULL REFERENCES task_extras(id),
+  points        INTEGER NOT NULL CHECK (points >= 0),  -- LOCKED at the tap
+  granted       INTEGER NOT NULL DEFAULT 1,       -- 0: a parent unticked it
+  tapped_at     TEXT NOT NULL,
+  PRIMARY KEY (completion_id, extra_id)
 );
 -- A double tap cannot count twice; a rejected tap leaves room for another.
 CREATE UNIQUE INDEX one_task_tap  ON completions(task_id, on_date)           WHERE task_id  IS NOT NULL AND status <> 'rejected';

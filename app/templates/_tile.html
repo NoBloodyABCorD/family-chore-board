@@ -1,20 +1,21 @@
 {# One job. Expects: kid, tile. A routine is a link to its steps sheet, a job with choices to its choices, a quest to its two buttons,
    a job that can be done now is a button that posts the tap, a waiting one a button that takes it back,
    and anything finished or missed is not tappable. #}
+{% macro plus(icons) %}{% if icons %} <span class="plus">+{% for i in icons %} {{ icon(i) }}{% endfor %}</span>{% endif %}{% endmacro %}
 {% macro inside() %}
 <span class="tile-in">
   <span class="tic">{{ icon(tile.icon) }}</span>
   <span class="words">
     <span class="tn">{{ tile.title }}{% if tile.routine or tile.pick or tile.quest and tile.state == 'open' %}<span class="chev">{{ icon('chevron') }}</span>{% elif tile.back %}<span class="back">{{ icon('back') }}<span class="sr">, tap to take it back</span></span>{% endif %}</span>
     <span class="tm">
-      {%- if tile.state == 'done' %}{{ icon('tick') }} {% if tile.choice %}{{ tile.choice }} · {% endif %}done at {{ tile.at }}
-      {%- elif tile.state == 'pending' %}{% if tile.choice %}{{ tile.choice }} · {% endif %}Waiting for a grown-up…
+      {%- if tile.state == 'done' %}{{ icon('tick') }} {% if tile.choice %}{{ tile.choice }}{% endif %}{{ plus(tile.added) }}{% if tile.choice or tile.added %} · {% endif %}done at {{ tile.at }}
+      {%- elif tile.state == 'pending' %}{% if tile.choice %}{{ tile.choice }}{% endif %}{{ plus(tile.added) }}{% if tile.choice or tile.added %} · {% endif %}Waiting{% if not tile.added %} for a grown-up{% endif %}…
       {%- elif tile.state == 'missed' %}{{ icon('cross') }} missed at {{ tile.at }}
       {%- elif tile.note %}{{ tile.note }}
       {%- elif tile.routine %}<span class="dots">{% for s in tile.steps %}<i{% if s.done %} class="on"{% endif %}></i>{% endfor %}</span> {{ tile.done_count }} of {{ tile.steps|length }}{% if tile.state == 'closed' %} · time is up{% elif tile.quick %} · before {{ tile.quick_until }}{% endif %}
-      {%- elif tile.pick %}{% if tile.quick %}{{ icon('clock') }} {% endif %}{% for c in tile.choices %}{{ stars(c.value) }}{{ ' or ' if not loop.last }}{% endfor %}{% if tile.quick %} before {{ tile.quick_until }}{% elif tile.due %} · due at {{ tile.due }}{% endif %}
-      {%- elif tile.quick %}{{ icon('clock') }} drops to {{ stars(tile.later_value) }} at {{ tile.quick_until }}
-      {%- elif tile.due %}due at {{ tile.due }}
+      {%- elif tile.choices %}{% if tile.quick %}{{ icon('clock') }} {% endif %}{% for c in tile.choices %}{{ stars(c.value) }}{{ ' or ' if not loop.last }}{% endfor %}{{ plus(tile.extras|map(attribute='icon')|list) }}{% if tile.quick %} before {{ tile.quick_until }}{% elif tile.due %} · due at {{ tile.due }}{% endif %}
+      {%- elif tile.quick %}{{ plus(tile.extras|map(attribute='icon')|list) }} {{ icon('clock') }} drops to {{ stars(tile.later_value) }} at {{ tile.quick_until }}
+      {%- elif tile.due or tile.extras %}{{ plus(tile.extras|map(attribute='icon')|list) }}{% if tile.extras and tile.due %} · {% endif %}{% if tile.due %}due at {{ tile.due }}{% endif %}
       {%- endif -%}
     </span>
   </span>

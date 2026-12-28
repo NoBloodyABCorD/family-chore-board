@@ -7,7 +7,7 @@ from pathlib import Path
 from flask import current_app, g
 
 SCHEMA = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 UPGRADES = {  # from this version to the next
     1: ("ALTER TABLE family_goals ADD COLUMN tiers TEXT NOT NULL DEFAULT '[]'",
         "DROP INDEX one_goal_per_start",
@@ -80,6 +80,23 @@ UPGRADES = {  # from this version to the next
   active   INTEGER NOT NULL DEFAULT 1
 )""",
         "ALTER TABLE tasks ADD COLUMN saved_job_id INTEGER REFERENCES saved_jobs(id)"),
+    7: ("""CREATE TABLE task_extras (
+  id      INTEGER PRIMARY KEY,
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  title   TEXT NOT NULL,
+  icon    TEXT,
+  points  INTEGER NOT NULL CHECK (points >= 0),
+  sort    INTEGER NOT NULL DEFAULT 0,
+  active  INTEGER NOT NULL DEFAULT 1
+)""",
+        """CREATE TABLE completion_extras (
+  completion_id INTEGER NOT NULL REFERENCES completions(id),
+  extra_id      INTEGER NOT NULL REFERENCES task_extras(id),
+  points        INTEGER NOT NULL CHECK (points >= 0),
+  granted       INTEGER NOT NULL DEFAULT 1,
+  tapped_at     TEXT NOT NULL,
+  PRIMARY KEY (completion_id, extra_id)
+)"""),
 }
 
 

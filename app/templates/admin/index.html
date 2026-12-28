@@ -24,9 +24,17 @@
 {% for t in taps %}
 <section class="panel item {{ t.color }}">
   {{ face(t) }}
-  <div class="what"><b>{{ t.name }}</b> {{ icon(t.icon) }} {{ t.title }} <b>{{ stars(t.value) }}</b><small>tapped {{ t.when }}</small></div>
+  <div class="what"><b>{{ t.name }}</b> {{ icon(t.icon) }} {{ t.title }} <b>{{ stars(t.base) }}</b><small>tapped {{ t.when }}</small></div>
+  {% if t.extras %}
+  <form method="post" action="/admin/approve/{{ t.id }}" id="approve-{{ t.id }}" class="extras">
+    <input type="hidden" name="with_extras" value="1">
+    {% for e in t.extras %}
+    <label class="check"><input type="checkbox" name="extras" value="{{ e.id }}"{% if e.granted %} checked{% endif %}><span>{{ icon(e.icon) }} {{ e.title }} <b>+{{ stars(e.points) }}</b>{% if not e.tapped %}<small>{{ t.name }} didn't tick this</small>{% endif %}</span></label>
+    {% endfor %}
+  </form>
+  {% endif %}
   <div class="actions">
-    {{ button("/admin/approve/%d" % t.id, "Approve", "go") }}
+    {% if t.extras %}<button class="go" form="approve-{{ t.id }}">Approve</button>{% else %}{{ button("/admin/approve/%d" % t.id, "Approve", "go") }}{% endif %}
     {{ button("/admin/reject/%d" % t.id, "Not done: counts as missed" if t.late else "Not done yet") }}
   </div>
 </section>

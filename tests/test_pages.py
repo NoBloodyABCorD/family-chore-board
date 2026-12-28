@@ -369,6 +369,34 @@ def test_a_job_with_choices_from_the_form_to_the_stars(house, parent):
     assert parent.get("/job/1").status_code == 404 and house.balance(1) == 2
 
 
+EXTRAS = {"extra_order": ["1", "2"], "extra_id": ["", ""], "extra_title": ["Dishes away", "No complaints"],
+          "extra_icon": ["", "😊"], "extra_points": ["2", "1"]}
+
+
+def test_extras_from_the_form_to_the_stars(house, parent):
+    at_once = {k: v for k, v in job_form(**EXTRAS).items() if k != "requires_approval"}
+    assert "needs a parent" in text(parent.post("/admin/tasks/new", data=at_once))
+    parent.post("/admin/tasks/new", data=job_form(title="Dinner", **CHOICES, **EXTRAS))
+    assert "+2 Dishes away" in text(parent.get("/admin/tasks"))
+    assert 'value="No complaints"' in text(parent.get("/admin/tasks/new?copy=1"))
+
+    on = {"on": DAY.isoformat()}
+    assert "/tap/extra/" not in text(parent.get("/job/1", headers=HTMX))  # first the job, then the extras
+    answer = parent.post("/tap/task/1", data=on | {"option": 1}, headers=HTMX)
+    assert "/tap/extra/1/1/add" in text(answer) and answer.headers["HX-Trigger"] == "board-changed"
+    parent.post("/tap/extra/1/1/add", data=on, headers=HTMX)
+    assert "/tap/extra/1/1/remove" in text(parent.post("/tap/extra/1/2/add", data=on, headers=HTMX))
+    assert parent.post("/tap/extra/1/2/add", data=on).status_code == 303
+    page = text(parent.get("/admin"))
+    tap = re.search(r'id="approve-(\d+)"', page).group(1)
+    assert page.count('name="extras"') == 2 and "didn't tick this" not in page
+    page = text(parent.post(f"/admin/approve/{tap}", data={"with_extras": "1", "extras": ["1"]}, follow_redirects=True))
+    assert "Dinner: Ate all + Dishes away" in page and house.balance(1) == 7
+    parent.post(f"/admin/approve/{tap}/undo")
+    page = text(parent.get("/admin"))
+    assert re.search(r'value="1" checked', page) and not re.search(r'name="extras" value="2" checked', page)
+
+
 def test_choices_are_changed_removed_and_copied(house, parent):
     parent.post("/admin/tasks/new", data=job_form(**CHOICES))
     copy = text(parent.get("/admin/tasks/new?copy=1"))
@@ -451,7 +479,10 @@ def test_a_restart_after_the_weekly_reset_keeps_a_longer_goal(house):
     assert house.balance(1) == 40
 
 
-VERSION_6 = """
+VERSION_7 = """
+        DROP TABLE completion_extras;
+        DROP TABLE task_extras;"""
+VERSION_6 = VERSION_7 + """
         ALTER TABLE tasks DROP COLUMN saved_job_id;
         DROP TABLE saved_jobs;"""
 VERSION_5 = VERSION_6 + """
@@ -493,10 +524,10 @@ def test_a_version_2_file_is_upgraded_and_shows_the_same_board(house):
     house.db.executescript(VERSION_2 + "PRAGMA user_version = 2;")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 7
+    assert house.scalar("PRAGMA user_version") == 8
     assert board_view.kids(house.db, at(12)) == before
     fresh = {r["name"]: re.sub(r"\s+|--.*", "", r["sql"]) for r in connect_new(house.folder / "new.db")}
-    for table in ("saved_jobs", "one_live_claim", "child_week", "day_changes", "task_options", "hero_targets", "hero_rests", "perks", "perks_given"):
+    for table in ("task_extras", "completion_extras", "saved_jobs", "one_live_claim", "child_week", "day_changes", "task_options", "hero_targets", "hero_rests", "perks", "perks_given"):
         assert re.sub(r"\s+", "", house.scalar("SELECT sql FROM sqlite_master WHERE name = ?", table)) == fresh[table]
 
 
@@ -520,11 +551,11 @@ def test_a_version_1_file_is_upgraded_and_keeps_its_stars(house):
         PRAGMA user_version = 1;""")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 7
+    assert house.scalar("PRAGMA user_version") == 8
     assert (house.balance(1), house.goal(at(12)), rules.running_goals(house.db, at(12))[0]["target"]) == (5, 5, 500)
     rules.sweep(house.db, at(8, day=date(2027, 1, 2)))
     assert house.scalar("SELECT COUNT(*) FROM family_goals") == 3
-    copy = connect(house.folder / "chores-before-version-7.db")
+    copy = connect(house.folder / "chores-before-version-8.db")
     assert copy.execute("PRAGMA user_version").fetchone()[0] == 1
     assert copy.execute("SELECT SUM(delta) FROM ledger").fetchone()[0] == 5
     copy.close()

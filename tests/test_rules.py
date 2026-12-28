@@ -652,3 +652,76 @@ def test_a_choice_can_be_taken_back(house):
     rules.take_back_tap(house.db, rules.tap_task(house.db, meal, DAY, at(17), some), at(17, second=1))
     assert tile(house, meal, at(17))["choice"] is None
     rules.tap_task(house.db, meal, DAY, at(17), everything)
+
+
+# Extras on top of a job
+
+def test_extras_are_added_while_the_job_waits_also_after_its_time(house):
+    meal, everything, _ = house.meal(due_time="19:30", quick_bonus=1, quick_until="18:30")
+    dishes, manners = house.extras(meal)
+    with pytest.raises(RuleError, match="waits"):
+        rules.tap_extra(house.db, meal, dishes, True, DAY, at(18))
+    first = rules.tap_task(house.db, meal, DAY, at(18), everything)
+    second = rules.tap_extra(house.db, meal, dishes, True, DAY, at(19, 40))
+    shown = tile(house, meal, at(19, 41))
+    assert (shown["value"], shown["base"], shown["back"], shown["pick"], shown["added"]) == (8, 6, None, True, ["🍽️"])
+    with pytest.raises(RuleError, match="changed"):  # a parent whose page does not show the extra yet
+        rules.approve(house.db, first, at(19, 42))
+    with pytest.raises(RuleError, match="Already"):
+        rules.tap_extra(house.db, meal, dishes, True, DAY, at(19, 43))
+    rules.approve(house.db, second, at(19, 45))
+    assert (house.balance(1), house.goal(at(20))) == (8, 8)
+    assert house.scalar("SELECT reason FROM ledger") == "Dinner: Ate all + Dishes away"
+    with pytest.raises(RuleError, match="waits"):
+        rules.tap_extra(house.db, meal, manners, True, DAY, at(19, 50))
+
+
+def test_an_extra_is_taken_off_again_but_not_by_a_double_tap(house):
+    job = house.task(1, points=3)
+    dishes, _ = house.extras(job)
+    rules.tap_task(house.db, job, DAY, at(17))
+    rules.tap_extra(house.db, job, dishes, True, DAY, at(17, 1))
+    with pytest.raises(RuleError, match="double"):
+        rules.tap_extra(house.db, job, dishes, False, DAY, at(17, 1, second=1))
+    assert tile(house, job, at(17, 2))["value"] == 5
+    rules.tap_extra(house.db, job, dishes, False, DAY, at(17, 2))
+    assert (tile(house, job, at(17, 3))["value"], tile(house, job, at(17, 3))["added"]) == (3, [])
+
+
+def test_extras_stay_when_the_child_picks_another_choice(house):
+    meal, everything, some = house.meal()
+    dishes, _ = house.extras(meal)
+    rules.tap_task(house.db, meal, DAY, at(17), some)
+    rules.tap_extra(house.db, meal, dishes, True, DAY, at(17, 1))
+    tap = rules.tap_task(house.db, meal, DAY, at(17, 5), everything)
+    rules.approve(house.db, tap, at(18))
+    assert house.balance(1) == 7
+
+
+def test_a_parent_unticks_one_extra_and_ticks_another(house):
+    meal, everything, _ = house.meal()
+    dishes, manners = house.extras(meal)
+    elsewhere, _ = house.extras(house.task(1))
+    rules.tap_task(house.db, meal, DAY, at(17), everything)
+    tap = rules.tap_extra(house.db, meal, manners, True, DAY, at(17, 1))
+    row = rules.approve(house.db, tap, at(18), [dishes, elsewhere])
+    assert (house.balance(1), row["title"]) == (7, "Dinner: Ate all + Dishes away")
+    assert tile(house, meal, at(18, 1))["value"] == 7
+
+
+def test_an_approval_given_again_with_fewer_extras_leaves_no_debt(house):
+    meal, _, some = house.meal()
+    dishes, manners = house.extras(meal)
+    rules.tap_task(house.db, meal, DAY, at(17), some)
+    rules.tap_extra(house.db, meal, dishes, True, DAY, at(17, 1))
+    tap = rules.tap_extra(house.db, meal, manners, True, DAY, at(17, 2))
+    rules.approve(house.db, tap, at(18))
+    rules.adjust(house.db, 1, -4, "Spent", at(18, 1))
+    assert rules.undo_approval(house.db, tap, at(18, 2)) == (5, 1)
+    again = house.scalar("SELECT id FROM completions WHERE status = 'pending'")
+    rules.approve(house.db, again, at(18, 3), [])
+    assert (house.balance(1), house.goal(at(18, 4))) == (0, 2)
+    rules.undo_approval(house.db, again, at(18, 5))
+    last = house.scalar("SELECT id FROM completions WHERE status = 'pending'")
+    rules.approve(house.db, last, at(18, 6), [dishes, manners])
+    assert house.balance(1) == 1

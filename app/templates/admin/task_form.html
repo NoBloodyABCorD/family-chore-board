@@ -31,6 +31,12 @@
     <p class="hint">For example "Ate some" for 2 and "Ate all" for 5. The child picks one, and its stars count instead of the stars above. Change the numbers on the left to reorder, and empty a name to remove a choice.</p>
     {{ f.rows(v.options, "option", "choice") }}
   </details>
+  {% set added = v.extras|selectattr("title")|list %}
+  <details{% if added %} open{% endif %}>
+    <summary>Extras on top</summary>
+    <p class="hint">For example "Put my dishes away" for 2. The child can tick these after doing the job, until you approve it. When you approve, you can untick one or tick another.</p>
+    {{ f.rows(v.extras, "extra", "extra") }}
+  </details>
   <label>Stars lost if missed<input type="number" name="miss_penalty" min="0" max="1000" value="{{ v.miss_penalty }}"></label>
   <p class="hint">A job without a due time never costs stars.</p>
   <label class="check"><input type="checkbox" name="requires_approval"{% if v.requires_approval %} checked{% endif %}> A parent approves it before the stars count</label>

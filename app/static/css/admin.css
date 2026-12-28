@@ -42,6 +42,8 @@ small{display:block; font-size:14px; color:var(--dim)}
 .off{opacity:.65}
 .plus{color:var(--go)} .minus{color:var(--stop)}
 .item > form{margin-left:12px}
+.item > .extras{flex:1 0 100%; margin:4px 0 6px}
+.extras .check{margin-bottom:4px; font-size:16px}
 
 button,.button{display:inline-block; min-height:44px; padding:9px 16px; font:inherit; font-weight:700; color:var(--ink); background:#fff; border:2px solid #aaa189; border-radius:12px; text-decoration:none; cursor:pointer}
 .go{background:var(--go); border-color:var(--go); color:#fff}

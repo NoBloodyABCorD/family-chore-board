@@ -61,6 +61,19 @@ def task_options(db, task_id: int) -> list[sqlite3.Row]:
                       (task_id,)).fetchall()
 
 
+def task_extras(db, task_id: int) -> list[sqlite3.Row]:
+    """What a child can do on top of a job. Most jobs have none."""
+    return db.execute("SELECT * FROM task_extras WHERE task_id = ? AND active = 1 ORDER BY sort, id",
+                      (task_id,)).fetchall()
+
+
+def tapped_extras(db, completion_id: int) -> list[sqlite3.Row]:
+    """The extras of one tap, also those a parent unticked."""
+    return db.execute("SELECT e.*, x.points AS worth, x.granted, x.tapped_at FROM completion_extras x "
+                      "JOIN task_extras e ON e.id = x.extra_id WHERE x.completion_id = ? ORDER BY e.sort, e.id",
+                      (completion_id,)).fetchall()
+
+
 def routine_rules(row) -> Routine:
     return Routine(row["quick_bonus"], _time(row["quick_until"]), _time(row["due_time"]))
 
@@ -165,16 +178,71 @@ def tap_task(db, task_id: int, on: date, now: datetime, option_id: int | None = 
                 raise RuleError("Pick one of the choices.")
             rules = replace(rules, points=option["points"])
         _require_open(db, rules, on, effective)
+        before = None
         if option_id is not None:
-            db.execute("UPDATE completions SET status = 'rejected', decided_at = ?, decided_by = 'system' "
-                       "WHERE task_id = ? AND on_date = ? AND status = 'pending' AND option_id IS NOT ?",
-                       (to_utc(now), task_id, on.isoformat(), option_id))
+            before = db.execute("UPDATE completions SET status = 'rejected', decided_at = ?, decided_by = 'system' "
+                                "WHERE task_id = ? AND on_date = ? AND status = 'pending' AND option_id IS NOT ? RETURNING id",
+                                (to_utc(now), task_id, on.isoformat(), option_id)).fetchone()
         elif db.execute("SELECT 1 FROM completions WHERE task_id = ? AND on_date = ? AND status = 'rejected' "
                         "AND decided_by = 'system' AND decided_at > ?",
                         (task_id, on.isoformat(), to_utc(now - DOUBLE_TAP))).fetchone():
             raise RuleError("That was just taken back.")
-        return tap(db, row["child_id"], "task_id", task_id, on, rules.value_at(on, effective),
-                    not row["requires_approval"], now, option_id)
+        tapped = tap(db, row["child_id"], "task_id", task_id, on, rules.value_at(on, effective),
+                     not row["requires_approval"], now, option_id)
+        if before:  # the extras stay with the new choice
+            _copy_extras(db, before["id"], tapped)
+            db.execute("UPDATE completions SET value = value + (SELECT COALESCE(SUM(points), 0) FROM completion_extras "
+                       "WHERE completion_id = :id AND granted = 1) WHERE id = :id", {"id": tapped})
+        return tapped
+
+
+def tap_extra(db, task_id: int, extra_id: int, wanted: bool, on: date, now: datetime) -> int:
+    """Add an extra to a job that waits for a parent, or take it off. Also after the job's due time, because a
+    meal can be over before the plate is cleared. As with a new choice, a parent's older page no longer counts."""
+    with write(db):
+        _tap_time(on, now)
+        waiting = db.execute("SELECT id FROM completions WHERE task_id = ? AND on_date = ? AND status = 'pending'",
+                             (task_id, on.isoformat())).fetchone()
+        extra = next((e for e in task_extras(db, task_id) if e["id"] == extra_id), None)
+        if waiting is None or extra is None:
+            raise RuleError("An extra needs a job that waits for a parent.")
+        there = next((e for e in tapped_extras(db, waiting["id"]) if e["id"] == extra_id), None)
+        if wanted == (there is not None):
+            raise RuleError("Already tapped.")
+        if there and now - from_utc(there["tapped_at"], now) < DOUBLE_TAP:
+            raise RuleError("That was a double tap.")
+        _decide(db, waiting["id"], "rejected", now, "child")
+        tapped = _copy_tap(db, waiting["id"])
+        if wanted:
+            _add_extra(db, tapped, extra, now)
+        else:
+            db.execute("DELETE FROM completion_extras WHERE completion_id = ? AND extra_id = ?", (tapped, extra_id))
+            _change_value(db, tapped, -there["worth"] * there["granted"])
+        return tapped
+
+
+def _copy_tap(db, completion_id: int) -> int:
+    """The same tap once more, waiting for a parent."""
+    copy = db.execute("INSERT INTO completions (child_id, task_id, claim_id, on_date, value, created_at, option_id) "
+                      "SELECT child_id, task_id, claim_id, on_date, value, created_at, option_id FROM completions WHERE id = ?",
+                      (completion_id,)).lastrowid
+    _copy_extras(db, completion_id, copy)
+    return copy
+
+
+def _copy_extras(db, from_id: int, to_id: int) -> None:
+    db.execute("INSERT INTO completion_extras SELECT ?, extra_id, points, granted, tapped_at FROM completion_extras "
+               "WHERE completion_id = ?", (to_id, from_id))
+
+
+def _add_extra(db, completion_id: int, extra, now: datetime) -> None:
+    db.execute("INSERT INTO completion_extras (completion_id, extra_id, points, tapped_at) VALUES (?, ?, ?, ?)",
+               (completion_id, extra["id"], extra["points"], to_utc(now)))
+    _change_value(db, completion_id, extra["points"])
+
+
+def _change_value(db, completion_id: int, by: int) -> None:
+    db.execute("UPDATE completions SET value = value + ? WHERE id = ?", (by, completion_id))
 
 
 def take_back_tap(db, completion_id: int, now: datetime) -> None:
@@ -190,7 +258,7 @@ def take_back_tap(db, completion_id: int, now: datetime) -> None:
             raise RuleError("Only a job or a quest can be taken back.")
         elif (ends := quest_end(row, now)) and ends <= _naive(now - GRACE):
             raise RuleError("The time for this is over.")
-        if row["option_id"] is None and now - from_utc(row["created_at"], now) < DOUBLE_TAP:
+        if row["option_id"] is None and not (row["task_id"] and task_extras(db, row["task_id"])) and now - from_utc(row["created_at"], now) < DOUBLE_TAP:
             raise RuleError("That was a double tap.")
         _decide(db, completion_id, "rejected", now, "child")
 
@@ -224,7 +292,10 @@ def tap(db, child_id, column, item_id, on, value, auto, now, option_id=None) -> 
 
 def _completion(db, completion_id: int) -> sqlite3.Row:
     row = db.execute(
-        """SELECT c.*, k.name, COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, s.routine_id,
+        """SELECT c.*, k.name, COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) || COALESCE(
+                    (SELECT group_concat(' + ' || title, '') FROM
+                       (SELECT e.title FROM completion_extras x JOIN task_extras e ON e.id = x.extra_id
+                        WHERE x.completion_id = c.id AND x.granted = 1 ORDER BY e.sort, e.id)), '') AS title, s.routine_id,
                   t.expires_at, t.due_time, q.on_date AS day
            FROM completions c JOIN children k ON k.id = c.child_id
            LEFT JOIN quest_claims q ON q.id = c.claim_id
@@ -237,13 +308,31 @@ def _completion(db, completion_id: int) -> sqlite3.Row:
     return row
 
 
-def approve(db, completion_id: int, now: datetime) -> sqlite3.Row:
-    """Returns the tap, with the child's name and the job's title."""
+def approve(db, completion_id: int, now: datetime, extras: list[int] | None = None) -> sqlite3.Row:
+    """Returns the tap, with the child's name and the job's title.
+
+    extras: the ones the parent grants, also when the child did not tap them. None leaves them as tapped."""
     with write(db):
         row = _completion(db, completion_id)
+        if extras is not None:
+            _grant_extras(db, row, extras, now)
+            row = _completion(db, completion_id)
         _approve(db, row, now, "parent")
         _take_kept_stars(db, row, now)
     return row
+
+
+def _grant_extras(db, tap, granted: list[int], now: datetime) -> None:
+    tapped = tapped_extras(db, tap["id"])
+    for extra in tapped:
+        grant = int(extra["id"] in granted)
+        db.execute("UPDATE completion_extras SET granted = ? WHERE completion_id = ? AND extra_id = ?",
+                   (grant, tap["id"], extra["id"]))
+        _change_value(db, tap["id"], (grant - extra["granted"]) * extra["worth"])
+    known = {e["id"] for e in tapped}
+    for extra in task_extras(db, tap["task_id"]) if tap["task_id"] else ():
+        if extra["id"] in granted and extra["id"] not in known:
+            _add_extra(db, tap["id"], extra, now)
 
 
 def reject(db, completion_id: int, now: datetime) -> None:
@@ -269,10 +358,7 @@ def undo_approval(db, completion_id: int, now: datetime) -> tuple[int, int]:
         if row is None:
             raise RuleError("That one was already undone.")
         _decide(db, completion_id, "rejected", now, "parent")
-        # A copy, because the ledger pays each tap only once.
-        db.execute("INSERT INTO completions (child_id, task_id, claim_id, on_date, value, created_at, option_id) "
-                   "SELECT child_id, task_id, claim_id, on_date, value, created_at, option_id FROM completions WHERE id = ?",
-                   (completion_id,))
+        _copy_tap(db, completion_id)  # a copy, because the ledger pays each tap only once
         return _cancel(db, _entry(db, "completion", completion_id), now)
 
 
@@ -286,6 +372,7 @@ def _take_kept_stars(db, tap, now) -> None:
            LEFT JOIN ledger again ON again.ref_type = 'ledger' AND again.ref_id = u.id
            WHERE c.status = 'rejected' AND c.child_id = :child_id AND c.task_id IS :task_id AND c.claim_id IS :claim_id
              AND c.on_date = :on_date AND c.created_at = :created_at""", dict(tap)).fetchone()
+    kept = min(kept, balance(db, tap["child_id"]))  # with fewer extras this time, it can be more than was paid now
     if kept:
         _post(db, tap["child_id"], -kept, "adjustment", f"Kept from before: {tap['title']}", "ledger", undo_id,
               tap["on_date"], now, "system")

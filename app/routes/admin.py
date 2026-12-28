@@ -6,6 +6,7 @@ import json
 import threading
 import time
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request, session, url_for)
@@ -135,7 +136,7 @@ def act(action, *args, done: str | None = None, undo: str | None = None):
 def index():
     db, now = current()
     today = now.date()
-    taps = [dict(row, when=when(row["created_at"], now), late=is_late(db, row, now)) for row in db.execute(
+    taps = [dict(row, when=when(row["created_at"], now), late=is_late(db, row, now), **extras_of(db, row)) for row in db.execute(
         """SELECT c.id, c.on_date, c.value, c.created_at, c.task_id, k.name, k.color, k.avatar,
                   COALESCE(t.title || COALESCE(': ' || o.title, ''), s.title) AS title, COALESCE(t.icon, s.icon, '⭐') AS icon
            FROM completions c JOIN children k ON k.id = c.child_id
@@ -178,6 +179,16 @@ def index():
                            look=theme.settings(db), weathers=theme.WEATHERS, weather_look=get_setting(db, "weather_look", ""))
 
 
+def extras_of(db, tap) -> dict:
+    """The boxes to tick when approving: what the child tapped, and the job's other extras."""
+    tapped = {e["id"]: e for e in rules.tapped_extras(db, tap["id"])}
+    known = {e["id"]: e for e in rules.task_extras(db, tap["task_id"])}
+    extras = [{"id": e["id"], "title": e["title"], "icon": e["icon"] or "⭐", "tapped": e["id"] in tapped,
+               "granted": e["id"] in tapped and tapped[e["id"]]["granted"],
+               "points": tapped[e["id"]]["worth"] if e["id"] in tapped else e["points"]} for e in (tapped | known).values()]
+    return {"extras": extras, "base": tap["value"] - sum(e["points"] for e in extras if e["granted"])}
+
+
 def when(stamp: str, now) -> str:
     moment = rules.from_utc(stamp, now)
     return f"{day(moment.date().isoformat(), now.date())}, {board_view.label(moment)}"
@@ -213,7 +224,8 @@ def is_late(db, tap, now) -> bool:
 
 @bp.post("/approve/<int:completion_id>")
 def approve(completion_id):
-    return act(rules.approve, completion_id, undo=url_for("admin.undo_approval", completion_id=completion_id))
+    extras = request.form.getlist("extras", type=int) if "with_extras" in request.form else None
+    return act(partial(rules.approve, extras=extras), completion_id, undo=url_for("admin.undo_approval", completion_id=completion_id))
 
 
 @bp.post("/approve/<int:completion_id>/undo")
@@ -561,7 +573,7 @@ def tasks():
            WHERE t.kind = 'chore' OR (t.kind = 'oneoff' AND t.due_date >= ? AND t.saved_job_id IS NULL)
            ORDER BY t.active DESC, k.sort, t.sort, t.id""",
         ((now.date() - timedelta(days=14)).isoformat(),)).fetchall()
-    return render_template("admin/tasks.html", tasks=[dict(r, options=rules.task_options(db, r["id"]), schedule=schedule(r, now.date()), due=time_label(r["due_time"]),
+    return render_template("admin/tasks.html", tasks=[dict(r, options=rules.task_options(db, r["id"]), extras=rules.task_extras(db, r["id"]), schedule=schedule(r, now.date()), due=time_label(r["due_time"]),
                                        quick=time_label(r["quick_until"])) for r in rows])
 
 

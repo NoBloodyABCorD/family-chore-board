@@ -171,6 +171,8 @@ Your family's details stay in the `data` folder, which git ignores.
 - **The value locks at the tap**, not when a parent approves.
 - **A job can have choices** with their own stars, such as "Ate some" for 2 and "Ate all" for 5. The child
   picks one, and can pick another until a parent decides.
+- **A job can have extras** on top, such as "Put my dishes away" for 2 more. The child ticks them after the job, until a
+  parent approves it. The parent can untick an extra and still approve the rest, or tick one the child forgot.
 - **A tap waits for a parent.** If the parent says no before the due time, the job opens again. After it, the job
   counts as missed.
 - **A second tap takes a waiting job or quest back**, in case it was the wrong one. After the due time only a parent can decide.

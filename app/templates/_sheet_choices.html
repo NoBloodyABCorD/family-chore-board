@@ -1,6 +1,16 @@
-{# The choices of one job. Expects: sheet.kid, sheet.job (a job tile). #}
+{# The choices and extras of one job. Expects: sheet.kid, sheet.job (a job tile).
+   With extras the sheet stays open, so that a child can go on to tap those. #}
 {% from "_face.html" import face %}
 {% set j = sheet.job %}
+{% set waiting = j.state == 'pending' %}
+{% macro row(title, pic, points, done) %}
+      <span class="step-in">
+        <span class="tic">{{ icon(pic) }}</span>
+        <span class="words tn">{{ title }}</span>
+        <span class="sp">{{ points }}</span>
+        <span class="scheck">{% if done %}{{ icon('tick') }}<span class="sr">picked</span>{% endif %}</span>
+      </span>
+{% endmacro %}
 <div class="sheet-layer {{ sheet.kid.color }}">
   <a class="backdrop" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close"></a>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
@@ -8,30 +18,41 @@
       <div class="sh-ic">{{ icon(j.icon) }}</div>
       <div class="grow">
         <h2 id="sheet-title">{{ j.title }}</h2>
-        <div class="sh-sub">{{ sheet.kid.name }} · {% if j.state == 'pending' %}waiting for a grown-up{% else %}pick one{% endif %}</div>
+        <div class="sh-sub">{{ sheet.kid.name }} · {% if waiting %}waiting for a grown-up{% elif j.choices %}pick one{% else %}tap when it's done{% endif %}</div>
       </div>
       {{ face(sheet.kid) }}
       <a class="sh-close" href="/" hx-get="/sheet/close" hx-target="#sheet" aria-label="Close">{{ icon('cross') }}</a>
     </div>
-    <form method="post" action="/tap/task/{{ j.id }}" hx-post="/tap/task/{{ j.id }}" hx-target="#live" hx-swap="outerHTML" hx-sync="#live:replace">
+    <form method="post" action="/tap/task/{{ j.id }}" hx-post="/tap/task/{{ j.id }}" {% if j.extras %}hx-target="#sheet" hx-sync="#sheet:replace"{% else %}hx-target="#live" hx-swap="outerHTML" hx-sync="#live:replace"{% endif %}>
     <input type="hidden" name="on" value="{{ sheet.on }}">
     {% for c in j.choices %}
-    {% if c.chosen %}<div class="step done">{% else %}<button class="step" name="option" value="{{ c.id }}">{% endif %}
-      <span class="step-in">
-        <span class="tic">{{ icon(c.icon) }}</span>
-        <span class="words tn">{{ c.title }}</span>
-        <span class="sp">{{ stars(j.value if c.chosen else c.value) }}</span>
-        <span class="scheck">{% if c.chosen %}{{ icon('tick') }}<span class="sr">picked</span>{% endif %}</span>
-      </span>
-    {% if c.chosen %}</div>{% else %}</button>{% endif %}
+    {% if c.chosen %}<div class="step done">{% elif waiting and not j.back %}<div class="step closed">{% else %}<button class="step" name="option" value="{{ c.id }}">{% endif %}
+      {{ row(c.title, c.icon, stars(j.base if c.chosen else c.value), c.chosen) }}
+    {% if c.chosen or waiting and not j.back %}</div>{% else %}</button>{% endif %}
+    {% else %}
+    {% if waiting %}<div class="step done">{% else %}<button class="step">{% endif %}
+      {{ row(j.title, j.icon, stars(j.base if waiting else j.value), waiting) }}
+    {% if waiting %}</div>{% else %}</button>{% endif %}
     {% endfor %}
     </form>
-    {% if j.state == 'pending' %}
+    {% if j.extras %}
+    <h3 class="also">Extra stars</h3>
+    {% for e in j.extras %}
+    {% if waiting %}
+    {% set url = "/tap/extra/%d/%d/%s" % (j.id, e.id, "remove" if e.chosen else "add") %}
+    <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#sheet" hx-sync="#sheet:replace">
+    <input type="hidden" name="on" value="{{ sheet.on }}"><button class="step{% if e.chosen %} done{% endif %}">
+    {% else %}<div class="step later">{% endif %}
+      {% set points %}+{{ stars(e.points) }}{% endset %}{{ row(e.title, e.icon, points, e.chosen) }}
+    {% if waiting %}</button></form>{% else %}</div>{% endif %}
+    {% endfor %}
+    {% endif %}
+    {% if j.back %}
     <form method="post" action="/tap/{{ j.back }}/back" hx-post="/tap/{{ j.back }}/back" hx-target="#live" hx-swap="outerHTML" hx-sync="#live:replace">
       <button class="undo">{{ icon('back') }} Not done, take it back</button></form>
-    <div class="sheet-foot">Changed? Pick another one until a grown-up says yes.</div>
+    {% if j.choices %}<div class="sheet-foot">Changed? Pick another one until a grown-up says yes.</div>{% endif %}
     {% elif j.quick %}
-    <div class="sheet-foot">Each one drops by {{ stars(j.quick_bonus) }} at {{ j.quick_until }}.</div>
+    <div class="sheet-foot">{{ 'Each one' if j.choices else 'This' }} drops by {{ stars(j.quick_bonus) }} at {{ j.quick_until }}.</div>
     {% endif %}
   </section>
 </div>

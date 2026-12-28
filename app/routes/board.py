@@ -116,17 +116,42 @@ def tap_task(task_id):
         rules.tap_task(db, task_id, page_date(), now, option_id)
     except rules.RuleError:
         pass  # the board that comes back shows how things stand
+    if rules.task_extras(db, task_id):
+        return choices_again(db, now, task_id)
     return board_or_home(db, now, close_sheet=option_id is not None)
+
+
+@bp.post("/tap/extra/<int:task_id>/<int:extra_id>/<any(add, remove):change>")
+def tap_extra(task_id, extra_id, change):
+    db, now = current()
+    try:
+        rules.tap_extra(db, task_id, extra_id, change == "add", page_date(), now)
+    except rules.RuleError:
+        pass
+    return choices_again(db, now, task_id)
+
+
+def choices_again(db, now, task_id):
+    """The sheet stays open while there are extras to add."""
+    if not is_htmx():
+        return redirect(f"/job/{task_id}", 303)
+    sheet = choices_sheet(db, now, task_id)
+    response = make_response(render_template("_sheet.html", sheet=sheet) if sheet else "")
+    response.headers["HX-Trigger"] = "board-changed"
+    return response
 
 
 @bp.get("/job/<int:task_id>")
 def choices(task_id):
-    """The choices of a job, for as long as the child can pick one."""
+    """The choices and extras of a job, for as long as the child can tap one."""
     db, now = current()
+    return sheet_or_page(db, now, choices_sheet(db, now, task_id) or abort(404))
+
+
+def choices_sheet(db, now, task_id):
     kid, tile = next(((k, t) for k in board_view.kids(db, now) for t in k["tiles"]
                       if not t["routine"] and t["id"] == task_id and t["pick"]), (None, None))
-    return sheet_or_page(db, now, {"kind": "choices", "kid": kid, "job": tile, "on": now.date().isoformat()}
-                         if tile else abort(404))
+    return tile and {"kind": "choices", "kid": kid, "job": tile, "on": now.date().isoformat()}
 
 
 @bp.get("/finished/<int:child_id>")
