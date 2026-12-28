@@ -44,7 +44,7 @@ def kids(db, now) -> list[dict]:
     tasks = _tasks_to_show(db, now)
     result = []
     for child in children(db):
-        mine = [task_tile(db, t, now) for t in tasks if t["child_id"] == child["id"]]
+        mine = [tile for t in tasks if t["child_id"] == child["id"] and (tile := task_tile(db, t, now))]
         routines = [routine_tile(db, r, child["id"], now)
                     for r in rules.scheduled_routines(db, now.date(), child["id"])]
         # In the order of the day: routines due by noon, then jobs, then the other routines.
@@ -88,7 +88,8 @@ def _tasks_to_show(db, now) -> list:
     return sorted(shown.values(), key=lambda t: (t["sort"], t["id"]))
 
 
-def task_tile(db, row, now) -> dict:
+def task_tile(db, row, now) -> dict | None:
+    """None for something that did not happen today and can no longer be tapped."""
     on, today = now.date().isoformat(), now.date()
     when = now.replace(tzinfo=None)
     task = rules.task_rules(row)
@@ -106,6 +107,8 @@ def task_tile(db, row, now) -> dict:
         "extras": [dict(e, icon=e["icon"] or "⭐", chosen=False) for e in rules.task_extras(db, row["id"])], "added": [],
     }
     tile["pick"] = bool(tile["choices"] or tile["extras"])
+    if row["happens"] == "each":
+        return _each_time(db, tile, task, now)
     if tile["choices"]:
         tile.update(value=max(c["value"] for c in tile["choices"]))
     tap = db.execute("SELECT c.*, o.title AS choice FROM completions c LEFT JOIN task_options o ON o.id = c.option_id "
@@ -132,6 +135,8 @@ def task_tile(db, row, now) -> dict:
         "EXISTS (SELECT 1 FROM completions c WHERE c.task_id = m.task_id AND c.on_date = m.on_date "
         "        AND c.status = 'rejected' AND c.decided_at = m.missed_at) AS sent_back "
         "FROM misses m WHERE task_id = ? AND on_date = ?", (row["id"], on)).fetchone()
+    if row["happens"] and not miss and when >= rules.closes_at(db, task, today):
+        return None
     if miss and miss["forgiven_at"]:
         tile.update(state="closed", quick=False, value=None, note="Closed. No stars lost")
     elif not miss and when >= rules.closes_at(db, task, today) + rules.GRACE:
@@ -144,6 +149,28 @@ def task_tile(db, row, now) -> dict:
         tile["ended"] = (_local(miss["missed_at"], now) - (timedelta(0) if miss["sent_back"] else rules.GRACE)
                          if miss else rules.closes_at(db, task, today))
     tile["pick"] = tile["pick"] and tile["state"] == "open"
+    return tile
+
+
+def _each_time(db, tile, task, now) -> dict | None:
+    """The tile of a job that is tapped each time it happens. It rests after a tap, then it is there again."""
+    today, when = now.date(), now.replace(tzinfo=None)
+    taps = rules.day_taps(db, tile["id"], today)
+    closed = when >= rules.closes_at(db, task, today)
+    waiting = [t for t in taps if t["status"] == "pending"]
+    tile["again"] = not closed
+    if taps and (closed or rules.resting(taps[-1], now)):
+        last = (waiting or taps)[-1] if closed else taps[-1]
+        pending = last["status"] == "pending"
+        tile.update(state="pending" if pending else "done", quick=False, value=last["value"],
+                    at=label(rules.from_utc(last["created_at"], now)), back=last["id"] if pending and not closed else None,
+                    ended=rules.closes_at(db, task, today) if closed and not pending else None)
+    elif closed:
+        return None
+    elif taps:
+        tile["note"] = f"{len(taps)} today" + (f" · {len(waiting)} waiting for a grown-up" if waiting else "")
+    else:
+        tile["note"] = "each time"
     return tile
 
 

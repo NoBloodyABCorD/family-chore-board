@@ -1,4 +1,4 @@
--- Chore board database, version 8. db.py upgrades older files.
+-- Chore board database, version 10. db.py upgrades older files.
 --
 -- Conventions
 --   *_at     UTC timestamp, 'YYYY-MM-DDTHH:MM:SSZ'
@@ -10,7 +10,7 @@
 
 PRAGMA journal_mode = WAL;       -- stored in the file
 PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
-PRAGMA user_version = 9;
+PRAGMA user_version = 10;
 
 CREATE TABLE children (
   id     INTEGER PRIMARY KEY,                   -- never reused: a child taken off the board keeps their row
@@ -111,6 +111,7 @@ CREATE TABLE tasks (
   day_types         TEXT,                             -- chores only
   from_time         TEXT,                             -- HH:MM, quests offered anew each day: shown from then on
   saved_job_id      INTEGER REFERENCES saved_jobs(id),  -- the saved job this one came from
+  happens           TEXT CHECK (happens IN ('once','each')),  -- nothing to miss: at most once a day, or a tap each time; NULL = a job to do
   CHECK ((kind = 'quest') = (child_id IS NULL)),
   CHECK (kind <> 'quest' OR miss_penalty = 0),        -- a quest never carries a penalty
   CHECK ((kind = 'oneoff') = (due_date IS NOT NULL))
@@ -167,6 +168,7 @@ CREATE TABLE completions (                          -- one row per accepted tap
   decided_at TEXT,
   decided_by TEXT CHECK (decided_by IN ('parent','system')),  -- system: paid at the tap, or the child took it back or picked another choice
   option_id  INTEGER REFERENCES task_options(id),   -- the choice, for a job with choices
+  nth        INTEGER NOT NULL DEFAULT 1,            -- counts the taps of a day for a job that is tapped each time it happens
   CHECK ((task_id IS NOT NULL) + (step_id IS NOT NULL) + (claim_id IS NOT NULL) = 1)
 );
 CREATE TABLE completion_extras (                    -- the extras of one tap
@@ -178,7 +180,7 @@ CREATE TABLE completion_extras (                    -- the extras of one tap
   PRIMARY KEY (completion_id, extra_id)
 );
 -- A double tap cannot count twice; a rejected tap leaves room for another.
-CREATE UNIQUE INDEX one_task_tap  ON completions(task_id, on_date)           WHERE task_id  IS NOT NULL AND status <> 'rejected';
+CREATE UNIQUE INDEX one_task_tap  ON completions(task_id, on_date, nth)      WHERE task_id  IS NOT NULL AND status <> 'rejected';
 CREATE UNIQUE INDEX one_step_tap  ON completions(step_id, child_id, on_date) WHERE step_id  IS NOT NULL AND status <> 'rejected';
 CREATE UNIQUE INDEX one_claim_tap ON completions(claim_id)                   WHERE claim_id IS NOT NULL AND status <> 'rejected';
 

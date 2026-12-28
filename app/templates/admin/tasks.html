@@ -11,7 +11,7 @@
 <a class="panel item {{ t.color }}{% if not t.active %} off{% endif %}" href="/admin/tasks/{{ t.id }}">
   {{ face(t) }}
   <span class="what"><b>{{ t.name }}</b> {{ icon(t.icon or '⭐') }} {{ t.title }} <b>{% for o in t.options %}{{ stars(o.points) }}{{ " or " if not loop.last }}{% else %}{{ stars(t.points) }}{% endfor %}</b>
-    <small>{% if t.options %}{{ t.options|map(attribute="title")|join(" or ") }} · {% endif %}{% for e in t.extras %}+{{ e.points }} {{ e.title }} · {% endfor %}{{ t.schedule }}{% if t.due_time %} · due {{ t.due }}{% endif %}{% if t.quick_bonus %} · +{{ t.quick_bonus }} before {{ t.quick }}{% endif %}{% if t.miss_penalty %} · −{{ t.miss_penalty }} if missed{% endif %}{% if not t.active %} · switched off{% endif %}</small></span>
+    <small>{% if t.options %}{{ t.options|map(attribute="title")|join(" or ") }} · {% endif %}{% for e in t.extras %}+{{ e.points }} {{ e.title }} · {% endfor %}{{ t.schedule }}{% if t.happens %} · {{ 'each time it happens' if t.happens == 'each' else 'never missed' }}{% endif %}{% if t.due_time %} · due {{ t.due }}{% endif %}{% if t.quick_bonus %} · +{{ t.quick_bonus }} before {{ t.quick }}{% endif %}{% if t.miss_penalty %} · −{{ t.miss_penalty }} if missed{% endif %}{% if not t.active %} · switched off{% endif %}</small></span>
 </a>
 {% else %}<p class="empty">No jobs yet.</p>
 {% endfor %}

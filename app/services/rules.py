@@ -19,6 +19,9 @@ GRACE = timedelta(seconds=60)
 # A second tap on a waiting job takes it back. Within this time it is a double tap, and does nothing.
 DOUBLE_TAP = timedelta(seconds=3)
 
+# A job that is tapped each time it happens rests this long after a tap, so that eager tapping counts once.
+REST = timedelta(minutes=10)
+
 DAY_TYPES = ("school", "daycare", "home")
 
 # For adding up what was earned: leaves out ledger lines (alias l) that a parent undid.
@@ -178,6 +181,13 @@ def tap_task(db, task_id: int, on: date, now: datetime, option_id: int | None = 
                 raise RuleError("Pick one of the choices.")
             rules = replace(rules, points=option["points"])
         _require_open(db, rules, on, effective)
+        nth = 1
+        if row["happens"] == "each":
+            taps = day_taps(db, task_id, on)
+            if taps and resting(taps[-1], now):
+                raise RuleError("Already tapped.")
+            nth = db.execute("SELECT COALESCE(MAX(nth), 0) + 1 FROM completions WHERE task_id = ? AND on_date = ?",
+                             (task_id, on.isoformat())).fetchone()[0]
         before = None
         if option_id is not None:
             before = db.execute("UPDATE completions SET status = 'rejected', decided_at = ?, decided_by = 'system' "
@@ -188,12 +198,22 @@ def tap_task(db, task_id: int, on: date, now: datetime, option_id: int | None = 
                         (task_id, on.isoformat(), to_utc(now - DOUBLE_TAP))).fetchone():
             raise RuleError("That was just taken back.")
         tapped = tap(db, row["child_id"], "task_id", task_id, on, rules.value_at(on, effective),
-                     not row["requires_approval"], now, option_id)
+                     not row["requires_approval"], now, option_id, nth)
         if before:  # the extras stay with the new choice
             _copy_extras(db, before["id"], tapped)
             db.execute("UPDATE completions SET value = value + (SELECT COALESCE(SUM(points), 0) FROM completion_extras "
                        "WHERE completion_id = :id AND granted = 1) WHERE id = :id", {"id": tapped})
         return tapped
+
+
+def day_taps(db, task_id: int, on: date) -> list[sqlite3.Row]:
+    """The taps of a job that is tapped each time it happens, without those taken or sent back."""
+    return db.execute("SELECT * FROM completions WHERE task_id = ? AND on_date = ? AND status <> 'rejected' ORDER BY nth",
+                      (task_id, on.isoformat())).fetchall()
+
+
+def resting(tap, now: datetime) -> bool:
+    return now - from_utc(tap["created_at"], now) < REST
 
 
 def tap_extra(db, task_id: int, extra_id: int, wanted: bool, on: date, now: datetime) -> int:
@@ -223,8 +243,8 @@ def tap_extra(db, task_id: int, extra_id: int, wanted: bool, on: date, now: date
 
 def _copy_tap(db, completion_id: int) -> int:
     """The same tap once more, waiting for a parent."""
-    copy = db.execute("INSERT INTO completions (child_id, task_id, claim_id, on_date, value, created_at, option_id) "
-                      "SELECT child_id, task_id, claim_id, on_date, value, created_at, option_id FROM completions WHERE id = ?",
+    copy = db.execute("INSERT INTO completions (child_id, task_id, claim_id, on_date, value, created_at, option_id, nth) "
+                      "SELECT child_id, task_id, claim_id, on_date, value, created_at, option_id, nth FROM completions WHERE id = ?",
                       (completion_id,)).lastrowid
     _copy_extras(db, completion_id, copy)
     return copy
@@ -275,12 +295,12 @@ def tap_step(db, step_id: int, child_id: int, on: date, now: datetime) -> int:
         return tap(db, child_id, "step_id", step_id, on, step["points"], routine["auto_approve"], now)
 
 
-def tap(db, child_id, column, item_id, on, value, auto, now, option_id=None) -> int:
+def tap(db, child_id, column, item_id, on, value, auto, now, option_id=None, nth=1) -> int:
     """Write a tap down, inside the caller's transaction. Without approval it pays at once."""
     cursor = db.execute(
-        f"INSERT INTO completions (child_id, {column}, on_date, value, created_at, option_id) "
-        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-        (child_id, item_id, on.isoformat(), value, to_utc(now), option_id))
+        f"INSERT INTO completions (child_id, {column}, on_date, value, created_at, option_id, nth) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        (child_id, item_id, on.isoformat(), value, to_utc(now), option_id, nth))
     if not cursor.rowcount:
         raise RuleError("Already tapped.")
     if auto:
@@ -440,7 +460,7 @@ def _newly_missed(db, now) -> list[tuple[datetime, int, date]]:
     on = since.date() - timedelta(days=1)  # a midnight deadline belongs to the day before
     while on <= cutoff.date():
         if not is_skip_day(db, on):
-            for row in scheduled_tasks(db, on):
+            for row in (t for t in scheduled_tasks(db, on) if not t["happens"]):
                 deadline = task_rules(row).closes_at(on).replace(tzinfo=now.tzinfo)
                 if since < deadline <= cutoff and deadline > from_utc(row["active_from"], now):
                     missed.append((deadline, row["id"], on))
@@ -449,11 +469,11 @@ def _newly_missed(db, now) -> list[tuple[datetime, int, date]]:
 
 
 def _record_miss(db, task_id: int, on: date, now: datetime) -> None:
-    """Nothing happens on a skip day, after a tap, or when the miss is already there."""
+    """Nothing happens on a skip day, after a tap, for a job that cannot be missed, or when the miss is already there."""
     cursor = db.execute(
         """INSERT INTO misses (task_id, child_id, on_date, penalty, missed_at)
            SELECT t.id, t.child_id, :on, t.miss_penalty, :now FROM tasks t
-           WHERE t.id = :task AND t.kind <> 'quest'
+           WHERE t.id = :task AND t.kind <> 'quest' AND t.happens IS NULL
              AND NOT EXISTS (SELECT 1 FROM skip_days WHERE on_date = :on)
              AND NOT EXISTS (SELECT 1 FROM completions c
                              WHERE c.task_id = t.id AND c.on_date = :on AND c.status <> 'rejected')

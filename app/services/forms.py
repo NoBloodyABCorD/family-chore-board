@@ -135,13 +135,13 @@ class Form:
 
 class TaskForm(Form):
     COLUMNS = ("title", "icon", "points", "quick_bonus", "quick_until", "due_time", "due_date", "miss_penalty",
-               "requires_approval", "active", "day_types")
+               "requires_approval", "active", "day_types", "happens")
 
     @classmethod
     def blank(cls, today: date):
         return cls({"kind": "chore", "title": "", "icon": "", "points": 5, "quick_bonus": 0, "quick_until": None,
                     "due_time": None, "due_date": today.isoformat(), "miss_penalty": 0, "requires_approval": 1,
-                    "active": 1, "days": list(range(7)), "day_types": None, "children": [], "options": cls.padded([]), "extras": cls.padded([])})
+                    "active": 1, "days": list(range(7)), "day_types": None, "happens": None, "children": [], "options": cls.padded([]), "extras": cls.padded([])})
 
     @classmethod
     def load(cls, db, task):
@@ -164,11 +164,16 @@ class TaskForm(Form):
             "quick_until": form.clock(data, "quick_until"), "due_time": form.clock(data, "due_time"),
             "due_date": None, "miss_penalty": form.stars(data.get("miss_penalty"), "Stars lost"),
             "requires_approval": int("requires_approval" in data), "active": int("active" in data or task is None),
+            "happens": data.get("happens") if data.get("happens") in ("once", "each") else None,
             "days": form.days(data) if kind == "chore" else [],
             "day_types": form.day_types(data) if kind == "chore" else None,
             "children": [] if task else form.numbers(data, "children", "at least one child"),
             "options": cls.padded(options), "extras": cls.padded(extras),
         }
+        if form.values["happens"] and form.values["miss_penalty"]:
+            form.errors.append("What never counts as missed cannot cost stars.")
+        if form.values["happens"] == "each" and (options or extras):
+            form.errors.append("A job that is tapped each time it happens cannot have choices or extras.")
         if extras and not form.values["requires_approval"]:
             form.errors.append("A job with extras needs a parent's approval, because the child adds them while it waits.")
         if len(options) == 1:

@@ -16,6 +16,12 @@
   {% endif %}
   {% if not task or v.kind == 'chore' %}{{ f.days(v.days) }}{{ f.day_types(v.day_types) }}{% endif %}
   {% if not task or v.kind == 'oneoff' %}<label>Date{% if not task %} (for a one-time job){% endif %}<input type="date" name="due_date" value="{{ v.due_date or '' }}"></label>{% endif %}
+  <fieldset><legend>If it doesn't happen</legend>
+    {% for value, text in ((none, "It counts as missed, like any job"), ("once", "Nothing is missed. It can be tapped once a day"), ("each", "Nothing is missed. It can be tapped each time it happens")) %}
+    <label class="check"><input type="radio" name="happens" value="{{ value or '' }}"{% if v.happens == value %} checked{% endif %}> {{ text }}</label>
+    {% endfor %}
+  </fieldset>
+  <p class="hint">Choose one of the last two for good things nobody can plan, such as using the big potty, a dry night or trying a new food. Tapped each time, it is back on the board 10 minutes after a tap.</p>
   <div class="row">
     <label>Stars<input type="number" name="points" min="0" max="1000" value="{{ v.points }}" required></label>
     <label>Due by (expires then)<input type="time" name="due_time" value="{{ v.due_time or '' }}"></label>

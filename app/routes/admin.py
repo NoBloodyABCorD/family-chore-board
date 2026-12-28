@@ -219,6 +219,8 @@ def is_late(db, tap, now) -> bool:
     if not tap["task_id"]:
         return False
     task = db.execute("SELECT * FROM tasks WHERE id = ?", (tap["task_id"],)).fetchone()
+    if task["happens"]:
+        return False
     closes = rules.closes_at(db, rules.task_rules(task), date.fromisoformat(tap["on_date"]))
     return (now - rules.GRACE).replace(tzinfo=None) >= closes
 

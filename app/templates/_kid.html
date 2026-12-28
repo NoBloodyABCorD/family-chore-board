@@ -17,7 +17,7 @@
   {% if kid.past %}
   {% set done = kid.past|selectattr('state', 'equalto', 'done')|list|length %}
   {% set over = kid.past|length - done %}
-  {% if not kid.shown %}<p class="rest">{% if over %}Nothing left for today.{% else %}All done for today! {{ icon('🎉') }}{% endif %}</p>{% endif %}
+  {% if not kid.shown|rejectattr('again')|list %}<p class="rest">{% if over %}Nothing left for today.{% else %}All done for today! {{ icon('🎉') }}{% endif %}</p>{% endif %}
   <a class="past" href="/finished/{{ kid.id }}" hx-get="/finished/{{ kid.id }}" hx-target="#sheet">
     {%- if done %}<span class="yes">{{ icon('tick') }} {{ done }} done</span>{% endif %}
     {%- if over %}<span class="no">{{ icon('cross') }} {{ over }} not done</span>{% endif -%}

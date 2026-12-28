@@ -229,6 +229,9 @@ Your family's details stay in the `data` folder, which git ignores.
   that are already spent are not taken back, but the family goal loses all of them.
 - **Finished and expired jobs fade from the board** after a minute. What is still to do or waiting for a parent stays.
   The line below each child's jobs counts the others, and a tap on it shows them.
+- **Potty training and other good things nobody can plan** can be jobs that never count as missed. The child taps once a day,
+  such as after a dry night, or each time it happens, such as using the big potty. That job is back on the board 10 minutes
+  after a tap, and a parent approves every tap by itself.
 - **Some jobs only come up now and then**, such as clearing the table or tidying up. Save them once, and put one on the
   board from the first parent page with one tap: for the children you choose, or as a quest for whoever takes it first. If
   nobody does it, it goes away and costs nothing.
