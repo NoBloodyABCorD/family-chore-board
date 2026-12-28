@@ -146,6 +146,11 @@ def opened_after_closing(db, row, on: date, now: datetime) -> bool:
     return closes <= from_utc(row["active_from"], now)
 
 
+def shows_later(row, on: date, now: datetime) -> bool:
+    """True before the time a job or routine comes onto that day's board. It comes exactly on the minute."""
+    return bool(row["from_time"]) and _naive(now) < datetime.combine(on, _time(row["from_time"]))
+
+
 # Child actions -------------------------------------------------------------------
 
 def _tap_time(on: date, now: datetime) -> datetime:
@@ -169,7 +174,7 @@ def tap_task(db, task_id: int, on: date, now: datetime, option_id: int | None = 
     with write(db):
         effective = _tap_time(on, now)
         row = next((t for t in scheduled_tasks(db, on) if t["id"] == task_id), None)
-        if row is None or opened_after_closing(db, row, on, now):
+        if row is None or opened_after_closing(db, row, on, now) or shows_later(row, on, now):
             raise RuleError("That job is not on today's board.")
         if db.execute("SELECT 1 FROM misses WHERE task_id = ? AND on_date = ?",
                       (task_id, on.isoformat())).fetchone():
@@ -289,7 +294,7 @@ def tap_step(db, step_id: int, child_id: int, on: date, now: datetime) -> int:
         step = db.execute("SELECT * FROM routine_steps WHERE id = ? AND active = 1", (step_id,)).fetchone()
         routine = step and next((r for r in scheduled_routines(db, on, child_id)
                                  if r["id"] == step["routine_id"]), None)
-        if not routine:
+        if not routine or shows_later(routine, on, now) and not routine["begun"]:
             raise RuleError("That step is not on today's board.")
         _require_open(db, routine_rules(routine), on, effective)
         return tap(db, child_id, "step_id", step_id, on, step["points"], routine["auto_approve"], now)

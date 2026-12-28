@@ -26,7 +26,7 @@ ROUTINES = [
     dict(title="Slow morning", icon="🌞", quick_until="09:30", day_types=["home"], steps=[
         ("🍳", "Eat breakfast"), ("👕", "Put on clothes"), ("toothbrush", "Brush your teeth"),
         ("🛏️", "Make your bed")]),
-    dict(title="Bedtime routine", icon="🌙", quick_until="20:30", steps=[
+    dict(title="Bedtime routine", icon="🌙", quick_until="20:30", from_time="18:30", steps=[
         ("toothbrush", "Brush your teeth"), ("basket", "Dirty clothes in the laundry"),
         ("👕", "Pajamas on"), ("📖", "Story in bed")]),
 ]
@@ -38,7 +38,7 @@ JOBS = [  # child, then the form's fields
     (3, dict(title="Toys in the bin", icon="🐻", points=5, quick_bonus=3, quick_until="18:00", due_time="20:00")),
     (3, dict(title="Socks in the basket", icon="sock", points=3, due_time="20:00")),
     (1, dict(title="Homework", icon="✏️", points=5, due_time="20:00", day_types=["school"])),
-    *((child, dict(title="Dinner", icon="🍝")) for child in (1, 2, 3)),
+    *((child, dict(title="Dinner", icon="🍝", from_time="17:00", due_time="19:30")) for child in (1, 2, 3)),
 ]
 DINNER = [("😋", "Ate all", "5"), ("🥄", "Ate some", "2")]  # a job with choices
 EXTRAS = [("🍽️", "Put my dishes away", "2"), ("😊", "Ate without complaining", "1")]  # on top of dinner
@@ -90,7 +90,7 @@ ends = {today + timedelta(days=24)}
             db.execute("UPDATE children SET avatar = ? WHERE id = ?", (json.dumps(avatar.clean(parts)), child))
         rules.save_week(db, WEEK, start)
         for r in ROUTINES:
-            fields = MultiDict(dict(title=r["title"], icon=r["icon"], quick_until=r["quick_until"], quick_bonus="5", active="1"))
+            fields = MultiDict(dict(title=r["title"], icon=r["icon"], quick_until=r["quick_until"], quick_bonus="5", active="1", from_time=r.get("from_time", "")))
             fields.setlist("days", EVERY_DAY)
             fields.setlist("children", ["1", "2", "3"])
             fields.setlist("day_types", r.get("day_types", []))

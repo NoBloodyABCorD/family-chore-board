@@ -213,6 +213,7 @@ Your family's details stay in the `data` folder, which git ignores.
 - **The value locks at the tap**, not when a parent approves.
 - **A tap waits for a parent.** If the parent says no before the due time, the job opens again. After it, the job
   counts as missed.
+- **A job or routine can wait for its time.** Dinner that shows from 17:00 is not on the board in the morning.
 - **A job expires at its due time**, or at the end of the day without one.
 - **A missed job costs nothing** unless you set a number on that job. A parent can forgive a miss.
 - **Balances never go below zero.** If a child has 1 star and loses 3, they have 0 and owe nothing.

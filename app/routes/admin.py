@@ -576,7 +576,7 @@ def tasks():
            WHERE t.kind = 'chore' OR (t.kind = 'oneoff' AND t.due_date >= ? AND t.saved_job_id IS NULL)
            ORDER BY t.active DESC, k.sort, t.sort, t.id""",
         ((now.date() - timedelta(days=14)).isoformat(),)).fetchall()
-    return render_template("admin/tasks.html", tasks=[dict(r, options=rules.task_options(db, r["id"]), extras=rules.task_extras(db, r["id"]), schedule=schedule(r, now.date()), due=time_label(r["due_time"]),
+    return render_template("admin/tasks.html", tasks=[dict(r, options=rules.task_options(db, r["id"]), extras=rules.task_extras(db, r["id"]), schedule=schedule(r, now.date()), **{"from": time_label(r["from_time"])}, due=time_label(r["due_time"]),
                                        quick=time_label(r["quick_until"])) for r in rows])
 
 
@@ -830,7 +830,7 @@ def routines():
                      WHERE rc.routine_id = r.id ORDER BY k.sort)) AS names
            FROM routines r ORDER BY r.active DESC, r.sort, r.id""").fetchall()
     return render_template("admin/routines.html",
-                           routines=[dict(r, schedule=schedule(r, None),
+                           routines=[dict(r, **{"from": time_label(r["from_time"])}, schedule=schedule(r, None),
                                           quick=time_label(r["quick_until"])) for r in rows])
 
 

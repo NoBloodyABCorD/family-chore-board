@@ -14,10 +14,11 @@
   <div class="tiles">
     {% for tile in kid.shown %}<div class="cell{% if tile.leaves %} leaving" style="animation-delay:{{ tile.leaves - 1 }}s{% endif %}">{% include "_tile.html" %}</div>{% endfor %}
   </div>
+  {% if kid.more_at and not kid.shown|rejectattr('again')|list %}<p class="rest">{% if kid.past and not kid.past|rejectattr('state', 'equalto', 'done')|list %}All done for now! {{ icon('🎉') }}{% else %}Nothing to do right now.{% endif %} More at {{ kid.more_at }}.</p>{% endif %}
   {% if kid.past %}
   {% set done = kid.past|selectattr('state', 'equalto', 'done')|list|length %}
   {% set over = kid.past|length - done %}
-  {% if not kid.shown|rejectattr('again')|list %}<p class="rest">{% if over %}Nothing left for today.{% else %}All done for today! {{ icon('🎉') }}{% endif %}</p>{% endif %}
+  {% if not kid.more_at and not kid.shown|rejectattr('again')|list %}<p class="rest">{% if over %}Nothing left for today.{% else %}All done for today! {{ icon('🎉') }}{% endif %}</p>{% endif %}
   <a class="past" href="/finished/{{ kid.id }}" hx-get="/finished/{{ kid.id }}" hx-target="#sheet">
     {%- if done %}<span class="yes">{{ icon('tick') }} {{ done }} done</span>{% endif %}
     {%- if over %}<span class="no">{{ icon('cross') }} {{ over }} not done</span>{% endif -%}

@@ -126,6 +126,10 @@ class Form:
         if self.errors:
             return
         v = self.values
+        if v["from_time"] and v["due_time"] and v["from_time"] >= v["due_time"]:
+            self.errors.append("It has to show before it is due.")
+        elif v["from_time"] and v["quick_bonus"] and v["quick_until"] and v["from_time"] >= v["quick_until"]:
+            self.errors.append("It has to show before the quick bonus ends.")
         try:
             rules(quick_bonus=v["quick_bonus"], quick_until=v["quick_until"] and time.fromisoformat(v["quick_until"]),
                   due=v["due_time"] and time.fromisoformat(v["due_time"]), **extra)
@@ -134,13 +138,13 @@ class Form:
 
 
 class TaskForm(Form):
-    COLUMNS = ("title", "icon", "points", "quick_bonus", "quick_until", "due_time", "due_date", "miss_penalty",
+    COLUMNS = ("title", "icon", "points", "quick_bonus", "quick_until", "from_time", "due_time", "due_date", "miss_penalty",
                "requires_approval", "active", "day_types", "happens")
 
     @classmethod
     def blank(cls, today: date):
         return cls({"kind": "chore", "title": "", "icon": "", "points": 5, "quick_bonus": 0, "quick_until": None,
-                    "due_time": None, "due_date": today.isoformat(), "miss_penalty": 0, "requires_approval": 1,
+                    "from_time": None, "due_time": None, "due_date": today.isoformat(), "miss_penalty": 0, "requires_approval": 1,
                     "active": 1, "days": list(range(7)), "day_types": None, "happens": None, "children": [], "options": cls.padded([]), "extras": cls.padded([])})
 
     @classmethod
@@ -161,7 +165,7 @@ class TaskForm(Form):
             "kind": kind, "title": form.text(data, "title", "The name", 60), "icon": data.get("icon", "").strip()[:16],
             "points": form.stars(data.get("points"), "Stars"),
             "quick_bonus": form.stars(data.get("quick_bonus"), "The quick bonus"),
-            "quick_until": form.clock(data, "quick_until"), "due_time": form.clock(data, "due_time"),
+            "quick_until": form.clock(data, "quick_until"), "from_time": form.clock(data, "from_time"), "due_time": form.clock(data, "due_time"),
             "due_date": None, "miss_penalty": form.stars(data.get("miss_penalty"), "Stars lost"),
             "requires_approval": int("requires_approval" in data), "active": int("active" in data or task is None),
             "happens": data.get("happens") if data.get("happens") in ("once", "each") else None,
@@ -227,7 +231,7 @@ class TaskForm(Form):
 class RoutineForm(Form):
     @classmethod
     def blank(cls):
-        return cls({"title": "", "icon": "", "quick_until": None, "due_time": None, "quick_bonus": 0, "active": 1,
+        return cls({"title": "", "icon": "", "quick_until": None, "from_time": None, "due_time": None, "quick_bonus": 0, "active": 1,
                     "days": list(range(7)), "day_types": None, "children": [], "steps": cls.padded([])})
 
     @classmethod
@@ -245,7 +249,7 @@ class RoutineForm(Form):
         form.values = {
             "title": form.text(data, "title", "The name", 60), "icon": data.get("icon", "").strip()[:16],
             "quick_bonus": form.stars(data.get("quick_bonus"), "The bonus"),
-            "quick_until": form.clock(data, "quick_until"), "due_time": form.clock(data, "due_time"),
+            "quick_until": form.clock(data, "quick_until"), "from_time": form.clock(data, "from_time"), "due_time": form.clock(data, "due_time"),
             "active": int("active" in data), "days": form.days(data),
             "day_types": form.day_types(data),
             "children": form.numbers(data, "children", "at least one child"), "steps": cls.padded(steps),
@@ -257,7 +261,7 @@ class RoutineForm(Form):
 
     def save(self, db, routine_id: int | None) -> None:
         v = self.values
-        row = {c: v[c] for c in ("title", "quick_until", "due_time", "quick_bonus", "active", "day_types")} | {"icon": v["icon"] or None}
+        row = {c: v[c] for c in ("title", "quick_until", "from_time", "due_time", "quick_bonus", "active", "day_types")} | {"icon": v["icon"] or None}
         with write(db):
             if routine_id is None:
                 routine_id = db.execute(f"INSERT INTO routines ({', '.join(row)}) "

@@ -7,7 +7,7 @@
 {% for r in routines %}
 <a class="panel item{% if not r.active %} off{% endif %}" href="/admin/routines/{{ r.id }}">
   <span class="what">{{ icon(r.icon or '⭐') }} <b>{{ r.title }}</b>
-    <small>{{ r.names or "nobody" }} · {{ r.schedule }} · {{ r.step_count }} steps{% if r.quick_bonus %} · +{{ r.quick_bonus }} before {{ r.quick }}{% endif %}{% if not r.active %} · switched off{% endif %}</small></span>
+    <small>{{ r.names or "nobody" }} · {{ r.schedule }} · {{ r.step_count }} steps{% if r.from_time %} · from {{ r.from }}{% endif %}{% if r.quick_bonus %} · +{{ r.quick_bonus }} before {{ r.quick }}{% endif %}{% if not r.active %} · switched off{% endif %}</small></span>
 </a>
 {% else %}<p class="empty">No routines yet.</p>
 {% endfor %}

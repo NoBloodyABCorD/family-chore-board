@@ -479,7 +479,9 @@ def test_a_restart_after_the_weekly_reset_keeps_a_longer_goal(house):
     assert house.balance(1) == 40
 
 
-VERSION_9 = """
+VERSION_10 = """
+        ALTER TABLE routines DROP COLUMN from_time;"""
+VERSION_9 = VERSION_10 + """
         DROP INDEX one_task_tap;
         ALTER TABLE completions DROP COLUMN nth;
         CREATE UNIQUE INDEX one_task_tap ON completions(task_id, on_date) WHERE task_id IS NOT NULL AND status <> 'rejected';
@@ -533,7 +535,7 @@ def test_a_version_2_file_is_upgraded_and_shows_the_same_board(house):
     house.db.executescript(VERSION_2 + "PRAGMA user_version = 2;")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 10
+    assert house.scalar("PRAGMA user_version") == 11
     assert board_view.kids(house.db, at(12)) == before
     fresh = {r["name"]: re.sub(r"\s+|--.*", "", r["sql"]) for r in connect_new(house.folder / "new.db")}
     for table in ("task_extras", "completion_extras", "saved_jobs", "one_live_claim", "one_task_tap", "child_week", "day_changes", "task_options", "hero_targets", "hero_rests", "perks", "perk_uses"):
@@ -560,11 +562,11 @@ def test_a_version_1_file_is_upgraded_and_keeps_its_stars(house):
         PRAGMA user_version = 1;""")
     house.now = at(12)
     house.restart()
-    assert house.scalar("PRAGMA user_version") == 10
+    assert house.scalar("PRAGMA user_version") == 11
     assert (house.balance(1), house.goal(at(12)), rules.running_goals(house.db, at(12))[0]["target"]) == (5, 5, 500)
     rules.sweep(house.db, at(8, day=date(2027, 1, 2)))
     assert house.scalar("SELECT COUNT(*) FROM family_goals") == 3
-    copy = connect(house.folder / "chores-before-version-10.db")
+    copy = connect(house.folder / "chores-before-version-11.db")
     assert copy.execute("PRAGMA user_version").fetchone()[0] == 1
     assert copy.execute("SELECT SUM(delta) FROM ledger").fetchone()[0] == 5
     copy.close()

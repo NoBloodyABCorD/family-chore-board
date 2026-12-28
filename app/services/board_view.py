@@ -41,12 +41,14 @@ def board(db, now: datetime) -> dict:
 
 
 def kids(db, now) -> list[dict]:
-    tasks = _tasks_to_show(db, now)
+    tasks, later_tasks = _tasks_to_show(db, now)
     result = []
     for child in children(db):
         mine = [tile for t in tasks if t["child_id"] == child["id"] and (tile := task_tile(db, t, now))]
-        routines = [routine_tile(db, r, child["id"], now)
-                    for r in rules.scheduled_routines(db, now.date(), child["id"])]
+        scheduled = rules.scheduled_routines(db, now.date(), child["id"])
+        later_routines = [r for r in scheduled if not r["begun"] and rules.shows_later(r, now.date(), now)]
+        routines = [routine_tile(db, r, child["id"], now) for r in scheduled if r not in later_routines]
+        later = [r["from_time"] for r in later_routines] + [t["from_time"] for t in later_tasks if t["child_id"] == child["id"]]
         # In the order of the day: routines due by noon, then jobs, then the other routines.
         early = [r for r in routines if r["early"]]
         late = [r for r in routines if not r["early"]]
@@ -57,6 +59,7 @@ def kids(db, now) -> list[dict]:
                        "day": day_tag(db, child["id"], now.date()),
                        "balance": rules.balance(db, child["id"]), "week": rules.week_stars(db, child["id"], now),
                        "tiles": tiles, "shown": [t for t in tiles if t["leaves"] != 0],
+                       "more_at": label(time.fromisoformat(min(later))) if later else None,
                        "past": [t for t in tiles if t["leaves"] == 0]})
     return result
 
@@ -74,18 +77,22 @@ def children(db) -> list:
     return db.execute("SELECT * FROM children WHERE active = 1 ORDER BY sort, id").fetchall()
 
 
-def _tasks_to_show(db, now) -> list:
-    """Today's jobs, plus any already tapped or missed today that have since been rescheduled."""
+def _tasks_to_show(db, now) -> tuple[list, list]:
+    """Today's jobs, plus any already tapped or missed today that have since been rescheduled. Then the jobs that come later today."""
     on = now.date().isoformat()
     touched = db.execute(
         """SELECT * FROM tasks WHERE id IN
              (SELECT task_id FROM completions WHERE on_date = :on AND status <> 'rejected' AND task_id IS NOT NULL
               UNION SELECT task_id FROM misses WHERE on_date = :on)""", {"on": on}).fetchall()
-    shown = {t["id"]: t for t in touched}
+    shown, later = {t["id"]: t for t in touched}, []
     for task in rules.scheduled_tasks(db, now.date()):
-        if not rules.opened_after_closing(db, task, now.date(), now):
+        if rules.opened_after_closing(db, task, now.date(), now):
+            continue
+        if rules.shows_later(task, now.date(), now) and task["id"] not in shown:
+            later.append(task)
+        else:
             shown[task["id"]] = task
-    return sorted(shown.values(), key=lambda t: (t["sort"], t["id"]))
+    return sorted(shown.values(), key=lambda t: (t["sort"], t["id"])), later
 
 
 def task_tile(db, row, now) -> dict | None:

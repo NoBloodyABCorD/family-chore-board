@@ -24,9 +24,10 @@
   <p class="hint">Choose one of the last two for good things nobody can plan, such as using the big potty, a dry night or trying a new food. Tapped each time, it is back on the board 10 minutes after a tap.</p>
   <div class="row">
     <label>Stars<input type="number" name="points" min="0" max="1000" value="{{ v.points }}" required></label>
+    <label>Shows from (optional)<input type="time" name="from_time" value="{{ v.from_time or '' }}"></label>
     <label>Due by (expires then)<input type="time" name="due_time" value="{{ v.due_time or '' }}"></label>
   </div>
-  <p class="hint">At its due time a job expires and fades from the board. Left empty, it expires at the end of the day. For a meal, choose the time it is over.</p>
+  <p class="hint">A job that shows from a time, such as dinner from 17:00, stays off the board until then. Left empty, it is there from the start of the day. At its due time a job expires and fades from the board. Left empty, it expires at the end of the day. For a meal, choose the time it is over.</p>
   <div class="row">
     <label>Extra stars if quick<input type="number" name="quick_bonus" min="0" max="1000" value="{{ v.quick_bonus }}"></label>
     <label>Quick means before<input type="time" name="quick_until" value="{{ v.quick_until or '' }}"></label>

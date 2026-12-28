@@ -1,16 +1,16 @@
--- Chore board database, version 10. db.py upgrades older files.
+-- Chore board database, version 11. db.py upgrades older files.
 --
 -- Conventions
 --   *_at     UTC timestamp, 'YYYY-MM-DDTHH:MM:SSZ'
 --   *_on     local calendar date, 'YYYY-MM-DD', in the configured timezone (also on_date, due_date)
---   HH:MM    local time of day (quick_until, due_time)
+--   HH:MM    local time of day (quick_until, from_time, due_time)
 --   weekday  0 = Monday .. 6 = Sunday
 --   day_types  comma list of home, school, daycare; NULL = every kind of day
 -- Rows are switched off with active = 0, never deleted, so history keeps its references.
 
 PRAGMA journal_mode = WAL;       -- stored in the file
 PRAGMA foreign_keys = ON;        -- NOT stored: run on every connection
-PRAGMA user_version = 10;
+PRAGMA user_version = 11;
 
 CREATE TABLE children (
   id     INTEGER PRIMARY KEY,                   -- never reused: a child taken off the board keeps their row
@@ -52,7 +52,8 @@ CREATE TABLE routines (
   auto_approve INTEGER NOT NULL DEFAULT 1,          -- its steps pay at the tap
   active       INTEGER NOT NULL DEFAULT 1,
   sort         INTEGER NOT NULL DEFAULT 0,
-  day_types    TEXT
+  day_types    TEXT,
+  from_time    TEXT                                 -- HH:MM, not on the board before then
 );
 
 CREATE TABLE routine_children (                     -- who does it
@@ -109,7 +110,7 @@ CREATE TABLE tasks (
   active            INTEGER NOT NULL DEFAULT 1,
   sort              INTEGER NOT NULL DEFAULT 0,
   day_types         TEXT,                             -- chores only
-  from_time         TEXT,                             -- HH:MM, quests offered anew each day: shown from then on
+  from_time         TEXT,                             -- HH:MM, not on the board before then; for a quest only when it is offered anew each day
   saved_job_id      INTEGER REFERENCES saved_jobs(id),  -- the saved job this one came from
   happens           TEXT CHECK (happens IN ('once','each')),  -- nothing to miss: at most once a day, or a tap each time; NULL = a job to do
   CHECK ((kind = 'quest') = (child_id IS NULL)),

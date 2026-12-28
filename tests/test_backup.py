@@ -126,7 +126,7 @@ def test_an_older_backup_is_upgraded(house, parent):
     file = edited(house, VERSION_3 + "PRAGMA user_version = 3;")
     house.earn(1, 5, at(9))
     parent.post("/admin/backup/restore", data={"mark": mark(send(parent, file))})
-    assert (house.scalar("PRAGMA user_version"), house.balance(1)) == (10, 20)
+    assert (house.scalar("PRAGMA user_version"), house.balance(1)) == (11, 20)
     assert text(parent.get("/admin/backup")).count("Look at it") == 1
 
 
